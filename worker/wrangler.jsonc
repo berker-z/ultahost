@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "ultahost-dashboard",
+  "account_id": "00360ff68bfbde434174caaf72690e50",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-17",
 
@@ -17,16 +18,17 @@
 
   "vars": {
     "LOGIN_USER": "ultahost",
-    // Locally: the checker on wired. In production: the tunnel URL.
-    "CHECKER_ORIGIN": "http://wired:8787"
+    // The checker through the named tunnel. Locally, .dev.vars overrides
+    // this with http://wired:8787.
+    "CHECKER_ORIGIN": "https://ultahost-api.berkerz.dev"
   },
 
   // Secrets (in .dev.vars locally, `wrangler secret put` in production):
   //   LOGIN_PASSWORD, SESSION_SECRET, CHECKER_TOKEN
 
-  // "routes": [
-  //   { "pattern": "ultahost.berkerz.dev", "custom_domain": true }
-  // ],
+  "routes": [
+    { "pattern": "ultahost.berkerz.dev", "custom_domain": true }
+  ],
 
   "observability": { "enabled": true }
 }
