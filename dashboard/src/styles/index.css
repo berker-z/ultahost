@@ -1,0 +1,72 @@
+@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap");
+@import "tailwindcss";
+@import "./themes.css";
+
+/* Colour roles as utilities (bg-surface, text-muted, border-faint/50).
+   `inline` so each utility reads the variable where it is used. */
+@theme inline {
+  --font-mono: "JetBrains Mono", monospace;
+
+  --color-surface: rgb(var(--surface));
+  --color-raised: rgb(var(--raised));
+  --color-bar: rgb(var(--bar));
+  --color-divider: rgb(var(--divider));
+  --color-ink: rgb(var(--ink));
+  --color-bright: rgb(var(--bright));
+  --color-muted: rgb(var(--muted));
+  --color-faint: rgb(var(--faint));
+  --color-accent: rgb(var(--accent));
+  --color-red: rgb(var(--red));
+  --color-orange: rgb(var(--orange));
+  --color-yellow: rgb(var(--yellow));
+  --color-green: rgb(var(--green));
+  --color-magenta: rgb(var(--magenta));
+  --color-blue: rgb(var(--blue));
+  --color-cyan: rgb(var(--cyan));
+  --color-teal: rgb(var(--teal));
+}
+
+@layer base {
+  * {
+    border-color: rgb(var(--faint));
+  }
+
+  html {
+    font-size: 15px;
+  }
+
+  body {
+    background-color: rgb(var(--divider));
+    color: rgb(var(--ink));
+    font-family: "JetBrains Mono", monospace;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: rgb(var(--accent));
+    color: rgb(var(--surface));
+  }
+}
+
+@utility text-label {
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wider);
+  color: rgb(var(--muted));
+}
+
+/* A LOGS row that just arrived live: starts lit, fades to the surface. */
+@keyframes log-flash {
+  from {
+    background-color: rgb(var(--accent) / 0.22);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+.log-flash {
+  animation: log-flash 4s ease-out;
+}
