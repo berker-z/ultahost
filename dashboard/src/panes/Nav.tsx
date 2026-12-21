@@ -8,6 +8,8 @@ export type Tab = "overview" | "logs" | "lab";
 const TABS: [Tab, string][] = [["overview", "#"], ["logs", "#logs"], ["lab", "#lab"]];
 
 const STALE_MS = 30_000;
+// Set at build time (.env.local), so no address lives in the repo. No address, no link.
+const SUPPORT: string | undefined = import.meta.env.VITE_SUPPORT_EMAIL;
 
 // The left pane: who, the VM, the views, then connection, clock and logout at the bottom.
 // Under 800px it folds into one row across the top.
@@ -48,6 +50,11 @@ export function Nav({ snap, conn, now, tab }: { snap: Snapshot | null; conn: Con
           <a key={key} href={href} className={item(tab === key)}>{key}</a>
         ))}
         <a href="/docs/" className={`${item(false)} min-[800px]:mt-3 min-[800px]:pt-3 min-[800px]:border-t min-[800px]:border-t-faint/50`}>docs ↗</a>
+        {SUPPORT && (
+          <a href={`mailto:${SUPPORT}?subject=${encodeURIComponent(`Support: ${snap?.host ?? "customer-vps"}`)}`} className={item(false)}>
+            contact support
+          </a>
+        )}
       </nav>
 
       <div className={`flex items-center gap-x-3 text-xs text-muted ml-auto min-[800px]:ml-0 min-[800px]:mt-auto min-[800px]:flex-col min-[800px]:items-start min-[800px]:gap-y-1`}>
