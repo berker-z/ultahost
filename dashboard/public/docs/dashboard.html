@@ -22,7 +22,7 @@
 <main><div class="page">
 
 <h1>Dashboard</h1>
-<p class="lede">One page, two tabs. It opens a websocket to the checker and replaces everything it shows with each new snapshot, every 10 seconds.</p>
+<p class="lede">One page, three views. It opens a websocket to the checker and replaces everything it shows with each new snapshot, every 10 seconds.</p>
 
 <h2 id="login">Login</h2>
 <p>The dashboard sits behind a single shared login, handled by the Cloudflare Worker:</p>
@@ -45,17 +45,17 @@ password  password</code></pre>
 </table>
 <p>"Last seen" exists so that a dead server doesn't look like a server with 0% disk. Unknown numbers are <code>null</code> on the wire and a dash on screen, never 0.</p>
 
-<h2 id="statusline">Statusline</h2>
-<p>The strip across the top shows the brand, the host name, the VM's size (vCPUs, RAM and disk, as the checker last read them over ssh, so they stay put while the VM is down), the overall state, and the connection:</p>
+<h2 id="pane">Left pane</h2>
+<p>The pane on the left has the brand, the host name with its state glyph, and the VM's size (vCPUs, RAM and disk, as the checker last read them over ssh, so they stay put while the VM is down). Under that are the views, <code>overview</code>, <code>logs</code> and <code>lab</code>, each with its own <code>#hash</code> so a reload stays on it, and a link to these docs. At the bottom: the connection, the clock and <code>logout</code>.</p>
 <ul>
   <li><span class="ok">● live</span>: the websocket is open and the last snapshot is under 30 seconds old.</li>
-  <li><span class="warn">▲ stale · last check HH:MM:SS</span>: the newest snapshot is older than 30 seconds. The socket may be open but the checker has stopped ticking.</li>
+  <li><span class="warn">▲ stale · HH:MM:SS</span>: the newest snapshot is older than 30 seconds. The socket may be open but the checker has stopped ticking.</li>
   <li><span class="warn">○ reconnecting</span>: the socket dropped. The page retries after 1 s, 2 s, 4 s and so on, up to 30 s between tries.</li>
 </ul>
-<p>On the right are the <code>view</code> switch (overview and logs), the <code>mock state</code> switch and the clock. Mock state replaces the live data with a fixture: <code>?mock=ok</code>, <code>?mock=disk</code> or <code>?mock=down</code>. In mock mode nothing touches the network, including the reboot button and the recipient list, which play their part locally.</p>
+<p>Under 800 px wide the pane folds into one row across the top.</p>
 
 <h2 id="banner">Banner</h2>
-<p>A red or yellow strip under the statusline, shown only when something is wrong. Red when the server is unreachable, when any check is crit, or when the checker still holds an incident open. Yellow when the worst thing is a warning. It names the problem, when it started, and "we emailed you at HH:MM" when an alert went out during the open incident. For a dead server it says what the probe saw: "probe: no ssh greeting, no http answer" (or the HTTP status, if the website still answered). For a crit disk it adds how fast the disk grew and when it fills at that rate.</p>
+<p>A red or yellow strip across the top of the content, shown only when something is wrong. Red when the server is unreachable, when any check is crit, or when the checker still holds an incident open. Yellow when the worst thing is a warning. It names the problem, when it started, and "we emailed you at HH:MM" when an alert went out during the open incident. For a dead server it says what the probe saw: "probe: no ssh greeting, no http answer" (or the HTTP status, if the website still answered). For a crit disk it adds how fast the disk grew and when it fills at that rate.</p>
 
 <h2 id="status">Status pane</h2>
 <p>The large word is <span class="ok">● ONLINE</span> or <span class="crit">▲ DOWN</span>. DOWN means the latest reachability probe failed. ONLINE turns yellow when any check is warn or crit. Next to it: how long the server has been in its current state, counted from the samples the page has. "up at least 9m" means every sample on hand says up, so the real figure could be longer.</p>
@@ -83,8 +83,22 @@ password  password</code></pre>
 <p>The open incident first, with a red tint and a running timer, then up to 20 earlier ones with start time, summary (like <code>disk crit</code> or <code>reachable, website crit</code>) and how long they lasted.</p>
 
 <h2 id="logs">Logs tab</h2>
-<p>Open it with <code>view: logs</code> or <code>#logs</code> in the URL, so a reload stays there. It loads the last 500 events once with <code>GET /api/events?limit=500</code>, then adds each new event as it arrives on the websocket. New rows flash for 4 seconds. "● following live" in the header means the socket is open. The page keeps up to 1000 events and fills gaps from the 50 events in every snapshot, so a reconnect doesn't leave holes.</p>
+<p>Open it from the left pane or with <code>#logs</code> in the URL, so a reload stays there. It loads the last 500 events once with <code>GET /api/events?limit=500</code>, then adds each new event as it arrives on the websocket. New rows flash for 4 seconds. "● following live" in the header means the socket is open. The page keeps up to 1000 events and fills gaps from the 50 events in every snapshot, so a reconnect doesn't leave holes.</p>
 <p>Each row has the time, a level glyph, the kind, the source and the message. Filter by level (<code>crit</code>, <code>warn</code>, <code>ok</code>, <code>info</code>, with counts) and by source (a check id like <code>disk</code>, or <code>checker</code>). The event kinds are listed on the <a href="/docs/incidents.html#events">incidents</a> page.</p>
+
+<h2 id="lab">Lab tab</h2>
+<p>Breaks the customer VM on purpose, so you can watch the checks, the incident and the emails react. Each row starts one scenario; while it runs, the row shows when it undoes itself and an <code>[ undo ]</code>. <code>[ reset all ]</code> undoes everything.</p>
+<table>
+  <thead><tr><th>scenario</th><th>what it does</th><th>trips</th><th>undo</th></tr></thead>
+  <tbody>
+    <tr><td><code>disk-fill</code></td><td>fallocates <code>/var/tmp/ballast</code> until the root fs is 95% full</td><td>disk</td><td><code>disk-clear</code>, auto after 5 min</td></tr>
+    <tr><td><code>nginx-stop</code></td><td>stops nginx</td><td>website</td><td><code>nginx-start</code>, auto after 5 min</td></tr>
+    <tr><td><code>syncthing-stop</code></td><td>stops <code>syncthing@debian</code></td><td>syncthing</td><td><code>syncthing-start</code>, auto after 5 min</td></tr>
+    <tr><td><code>net-off</code></td><td>QMP <code>set_link net0</code> down, the VM's network cable pulled</td><td>reachable, website</td><td><code>net-on</code>, auto after 2 min</td></tr>
+    <tr><td><code>cpu-burn</code></td><td>one busy loop per core</td><td>cpu (warn after 5 min at 90%)</td><td><code>cpu-stop</code>, auto after 7 min</td></tr>
+  </tbody>
+</table>
+<p>The checker runs them (<code>checker/src/chaos.js</code>) through the same ssh and QMP paths it uses for metrics and reboot, from a fixed list; <code>POST /api/chaos/:id</code> takes a scenario, its undo, or <code>reset</code>. Starting a running scenario again restarts its timer. Every start and undo is an <code>action</code> event from source <code>chaos</code> in the logs. The checker resets everything when it starts, so a restart never leaves the VM broken. A real incident from the lab sends real emails.</p>
 
 </div></main>
 <script src="/docs/nav.js"></script>

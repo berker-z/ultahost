@@ -135,6 +135,12 @@ Content-Type: application/json
 405 { "ok": false, "error": "POST only" }</code></pre>
 <p>A 202 also logs <code>reboot requested (graceful)</code>. When the checker has seen <code>reachable</code> leave <code>ok</code> and come back, it logs <code>back up after reboot, Ns</code>.</p>
 
+<h2 id="chaos">POST /api/chaos/:id</h2>
+<p>No body. Runs one lab scenario (<code>disk-fill</code>, <code>nginx-stop</code>, <code>syncthing-stop</code>, <code>net-off</code>, <code>cpu-burn</code>), its undo (<code>disk-clear</code>, <code>nginx-start</code>, <code>syncthing-start</code>, <code>net-on</code>, <code>cpu-stop</code>) or <code>reset</code>. The answer comes once the command has run, with what is still active; the snapshot carries the same list as <code>chaos</code>.</p>
+<pre><code>202 { "ok": true, "active": [{ "id": "disk-fill", "startedAt": "...", "undoAt": "..." }] }
+500 { "ok": false, "error": "ssh command failed", "active": [] }
+404 { "ok": false, "error": "unknown scenario" }</code></pre>
+
 <h2 id="ws">/ws</h2>
 <p>A websocket. The token is checked on the upgrade. There are two kinds of message, both JSON, and nothing is ever sent from the client.</p>
 <ul>

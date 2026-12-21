@@ -2,7 +2,7 @@
 
 About eight minutes. Open https://ultahost.berkerz.dev (login `ultahost` / `password`) on one side, a terminal in `vps/` on the other, and the alert inbox on a phone.
 
-1. **The healthy page.** Every check green, the bakery site up at https://customer.berkerz.dev. Point out that disk, memory and CPU come from inside the VM, while reachable and website are measured from outside, the way a visitor sees it.
+1. **The healthy page.** Every check green, the bakery site up at https://customer.berkerz.dev. Point out that disk, memory and CPU come from inside the VM, while reachable and website are measured from outside, the way a visitor sees it. The interviewer can run every scenario below from the lab tab instead of the terminal.
 2. **The disk fills.** `./chaos.sh disk-fill`. Within about 20s disk goes red at 95%, the banner appears, an incident opens, and the DOWN email lands. Open the Logs tab: state change, incident opened, email sent.
 3. **Recovery.** `./chaos.sh disk-clear`. About 20s later the incident closes and the recovered email arrives with the duration.
 4. **The server vanishes.** `./chaos.sh net-off` cuts the VM's virtual network cable. Reachable goes red, and disk, memory and CPU turn grey with "last seen" values rather than dropping to zero. One email, however long it lasts. Then `./chaos.sh net-on`.
