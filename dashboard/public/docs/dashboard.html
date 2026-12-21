@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ultahost docs · dashboard</title>
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<nav>
+  <div class="brand">◆ ultahost docs</div>
+  <div class="sub">customer-health monitor · PoC</div>
+  <a href="/docs/index.html">overview</a>
+  <a href="/docs/dashboard.html" aria-current="page">dashboard</a>
+  <a href="/docs/checks.html">checks</a>
+  <a href="/docs/incidents.html">incidents and alerts</a>
+  <a href="/docs/api.html">api</a>
+  <a href="/docs/running.html">running it</a>
+  <a href="/docs/limits.html">limits</a>
+  <div class="back"><a href="/">← dashboard</a></div>
+</nav>
+<main><div class="page">
+
+<h1>Dashboard</h1>
+<p class="lede">One page, two tabs. It opens a websocket to the checker and replaces everything it shows with each new snapshot, every 10 seconds.</p>
+
+<h2 id="login">Login</h2>
+<p>The dashboard sits behind a single shared login, handled by the Cloudflare Worker:</p>
+<pre><code>username  ultahost
+password  password</code></pre>
+<p>That is a demo credential for the interview, not a secret. Anyone who reads this page can log in, see the customer's server and reboot it. Change <code>LOGIN_PASSWORD</code> on the Worker before this is pointed at anything real.</p>
+<p>A good login gets a session cookie (<code>HttpOnly</code>, <code>SameSite=Lax</code>, <code>Secure</code> outside localhost) that is valid for 12 hours. It holds only an expiry time and an HMAC of it, so there is no session store and no way to revoke one session early except by changing <code>SESSION_SECRET</code>, which logs everyone out. After 10 wrong attempts from one IP within 10 minutes, the login page answers "too many attempts" with a 429. That counter lives in the memory of one Worker isolate, so it is a speed bump, not a lock. The <code>logout</code> link at the right end of the statusline clears the cookie.</p>
+<p>These docs under <code>/docs</code> need no login.</p>
+
+<h2 id="states">States</h2>
+<p>Every check has one of four states. The same glyphs and colours appear in the checks table, the logs and the emails.</p>
+<table>
+  <thead><tr><th>glyph</th><th>state</th><th>meaning</th></tr></thead>
+  <tbody>
+    <tr><td class="g ok">●</td><td><code>ok</code></td><td>Within its threshold.</td></tr>
+    <tr><td class="g warn">●</td><td><code>warn</code></td><td>Past a warning line. Shown in yellow, never emails anyone, never opens an incident.</td></tr>
+    <tr><td class="g crit">▲</td><td><code>crit</code></td><td>Broken. If it stays crit for two ticks in a row it opens an incident and an email goes out.</td></tr>
+    <tr><td class="g unknown">○</td><td><code>unknown</code></td><td>The checker couldn't read it this tick. For disk, memory and CPU that means ssh into the VM failed; the row then shows <strong>last seen N%</strong>, the last value it did read, instead of the threshold.</td></tr>
+  </tbody>
+</table>
+<p>"Last seen" exists so that a dead server doesn't look like a server with 0% disk. Unknown numbers are <code>null</code> on the wire and a dash on screen, never 0.</p>
+
+<h2 id="statusline">Statusline</h2>
+<p>The strip across the top shows the brand, the host name, the box's specs (RAM and disk come from the latest reading), the overall state, and the connection:</p>
+<ul>
+  <li><span class="ok">● live</span>: the websocket is open and the last snapshot is under 30 seconds old.</li>
+  <li><span class="warn">▲ stale · last check HH:MM:SS</span>: the newest snapshot is older than 30 seconds. The socket may be open but the checker has stopped ticking.</li>
+  <li><span class="warn">○ reconnecting</span>: the socket dropped. The page retries after 1 s, 2 s, 4 s and so on, up to 30 s between tries.</li>
+</ul>
+<p>On the right are the <code>view</code> switch (overview and logs), the <code>mock state</code> switch and the clock. Mock state replaces the live data with a fixture: <code>?mock=ok</code>, <code>?mock=disk</code> or <code>?mock=down</code>. In mock mode nothing touches the network, including the reboot button and the recipient list, which play their part locally.</p>
+
+<h2 id="banner">Banner</h2>
+<p>A red or yellow strip under the statusline, shown only when something is wrong. Red when the server is unreachable, when any check is crit, or when the checker still holds an incident open. Yellow when the worst thing is a warning. It names the problem, when it started, and "we emailed you at HH:MM" when an alert went out during the open incident. For a crit disk it adds how fast the disk grew and when it fills at that rate.</p>
+
+<h2 id="status">Status pane</h2>
+<p>The large word is <span class="ok">● ONLINE</span> or <span class="crit">▲ DOWN</span>. DOWN means the latest reachability probe failed. ONLINE turns yellow when any check is warn or crit. Next to it: how long the server has been in its current state, counted from the samples the page has. "up at least 9m" means every sample on hand says up, so the real figure could be longer.</p>
+<p>Below that are three numbers. <strong>uptime 24h</strong> is the share of samples in which the server was reachable. Despite the label, it covers only the samples the checker holds in memory, at most the last hour, and it starts again from zero when the checker restarts. <strong>checks</strong> is how many samples that is. <strong>last check</strong> is the time of the latest one.</p>
+<p>The strip of 48 blocks is meant to be 24 hours in half-hour blocks: green up, yellow some warning, red some downtime, grey no data. The snapshot carries only the last 60 samples (10 minutes), so in practice only the rightmost block fills. See <a href="/docs/limits.html#history">limits</a>.</p>
+
+<h2 id="reboot">Reboot</h2>
+<p><code>[ reboot ]</code> sits under the status line. Click it and it asks again inline ("reboot customer-vps? the site goes down for ~30s"); only <code>[ yes, reboot ]</code> sends anything. The checker then tries a graceful reboot over ssh (<code>sudo systemctl --no-block reboot</code>), and if ssh fails or takes over 5 seconds, it presses the virtual reset button through QEMU's QMP socket. The pane shows which of the two it was.</p>
+<p>While the VM restarts, the pane counts seconds and follows the server: it waits to see it go down, then up again, and shows "✓ back up after Ns". The checker logs the same as an <code>action</code> event. If it sees no downtime, or no recovery, within 120 seconds, it gives up with an error. A second reboot within 120 seconds of the first is refused by the checker with a 409.</p>
+<p>A quick reboot is often seen as a single failed probe. That makes <code>reachable</code> warn for one tick, which opens no incident and sends no email. That is on purpose: a reboot the customer asked for isn't an outage.</p>
+
+<h2 id="alerts">Alerts pane</h2>
+<p>The pane lists when emails go out, who gets them, and the last one sent.</p>
+<div class="note">The "we email you when" list is fixed text in <code>Alerts.tsx</code> and has drifted from the checker. It says "site returns 5xx for 3 checks"; the checker treats any status of 400 or more, or no answer, as crit, and opens an incident after 2 ticks. It also leaves out Syncthing, which does open incidents. <a href="/docs/incidents.html#rules">Incidents and alerts</a> has the real rules.</div>
+<p><strong>send to</strong> is the recipient list, and it is live. Type an address and press Enter or comma; pasting a list separated by spaces, commas or semicolons adds them all. Backspace in the empty field removes the last one, and × removes any. Addresses not yet saved are marked <em>new</em>, malformed ones are underlined in red, and <code>[ save ]</code> appears once the list differs from the checker's. Saving sends the whole list with <code>PUT /api/recipients</code>; the checker lowercases and de-duplicates it, allows at most 10, and stores it in <code>recipients.json</code>. Changes are picked up by the next alert.</p>
+<p><strong>last sent</strong> is the newest <code>alert</code> event: "email sent: ..." when at least one recipient got it, "email due: ..." when mail is not configured or every send failed.</p>
+
+<h2 id="checks">Checks pane</h2>
+<p>One row per check: glyph, name, a 20-cell bar for the percentage checks, the value, and the threshold in faint text. While a check is unknown the bar shows the last seen value in grey and the threshold column says "last seen N%". The header counts failing (crit) and warning checks, or says "all passing". What each check measures is on the <a href="/docs/checks.html">checks</a> page.</p>
+
+<h2 id="trends">Last hour pane</h2>
+<p>Three sparklines (response time, CPU, disk), each 30 characters of 2 minutes. A red dot marks a stretch where the server didn't answer; a faint floor block means no data. Under them, "disk full in ~N" when disk usage has been climbing over the last 30 minutes. Like the uptime strip, this only has the 10 minutes of history the snapshot carries, so most of the line is floor.</p>
+
+<h2 id="incidents">Incidents pane</h2>
+<p>The open incident first, with a red tint and a running timer, then up to 20 earlier ones with start time, summary (like <code>disk crit</code> or <code>reachable, website crit</code>) and how long they lasted.</p>
+
+<h2 id="logs">Logs tab</h2>
+<p>Open it with <code>view: logs</code> or <code>#logs</code> in the URL, so a reload stays there. It loads the last 500 events once with <code>GET /api/events?limit=500</code>, then adds each new event as it arrives on the websocket. New rows flash for 4 seconds. "● following live" in the header means the socket is open. The page keeps up to 1000 events and fills gaps from the 50 events in every snapshot, so a reconnect doesn't leave holes.</p>
+<p>Each row has the time, a level glyph, the kind, the source and the message. Filter by level (<code>crit</code>, <code>warn</code>, <code>ok</code>, <code>info</code>, with counts) and by source (a check id like <code>disk</code>, or <code>checker</code>). The event kinds are listed on the <a href="/docs/incidents.html#events">incidents</a> page.</p>
+
+</div></main>
+<script src="/docs/nav.js"></script>
+</body>
+</html>

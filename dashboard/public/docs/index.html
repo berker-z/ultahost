@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ultahost docs · overview</title>
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<nav>
+  <div class="brand">◆ ultahost docs</div>
+  <div class="sub">customer-health monitor · PoC</div>
+  <a href="/docs/index.html" aria-current="page">overview</a>
+  <a href="/docs/dashboard.html">dashboard</a>
+  <a href="/docs/checks.html">checks</a>
+  <a href="/docs/incidents.html">incidents and alerts</a>
+  <a href="/docs/api.html">api</a>
+  <a href="/docs/running.html">running it</a>
+  <a href="/docs/limits.html">limits</a>
+  <div class="back"><a href="/">← dashboard</a></div>
+</nav>
+<main><div class="page">
+
+<h1>ultahost</h1>
+<p class="lede">A health monitor for a hosting customer's server, built as a live interview proof of concept.</p>
+
+<h2 id="why">Why</h2>
+<p>A hosting customer with one VPS usually isn't watching it. When it falls over, they find out from their own users: a support mail, an angry message, an order that never arrived. ultahost tries to turn that around. We notice first, email the customer with what broke and what they can do about it, and email again when it's back.</p>
+<p>The number that matters is the share of critical incidents the customer hears about from us before anyone else tells them. Everything here is built for that one slice: the VM breaks, the checker sees it, one email goes out, the dashboard shows it, it recovers, one "back up" email goes out.</p>
+
+<h2 id="model">Mental model</h2>
+<p>There are four parts. The <strong>customer VM</strong> is a real Debian 13 guest under qemu/KVM on <code>wired</code>, a NixOS server at home. It runs nginx with a small website and Syncthing as a second service. The <strong>checker</strong> is a Node service on the same host. Every 10 seconds it probes the VM from outside (does sshd answer, does the website answer and how fast) and reads disk, memory, CPU and Syncthing from inside over ssh. Rules turn those readings into <code>ok</code>, <code>warn</code>, <code>crit</code> or <code>unknown</code> per check. When something stays critical, the checker opens an incident and <strong>alerts</strong> by email through Gmail SMTP, once on open and once on close. The <strong>dashboard</strong> is a React page that holds a websocket to the checker and redraws on every tick. In production it sits behind a Cloudflare Worker, which does the login and adds the checker's token on the way through. The Worker reaches the checker, and the public reaches the customer's website, through one named Cloudflare tunnel that runs on <code>wired</code>.</p>
+<p>The checker does not run on the customer's VM. It sits next to it, on the host, which is where a hosting provider would put it: it keeps working when the guest is dead, and it can reset the guest through QEMU when ssh can't.</p>
+
+<pre><code>  browser ── ultahost.berkerz.dev ──► Cloudflare Worker
+                                        │  login, session cookie
+                                        │  /api/* and /ws  + X-Checker-Token
+                                        ▼
+  visitors                     ultahost-api.berkerz.dev
+     │                                  │
+  customer.berkerz.dev                  │
+     │      (both through one named Cloudflare tunnel)
+     ▼                                  ▼
+  wired (NixOS) ──────────────────────────────────────────────────
+  │  ultahost-cloudflared   the tunnel's end: → :8080 and → :8787
+  │  ultahost-checker  node, :8787, systemd user unit
+  │    every 10s ─┬─ probe:   wired:2222 ssh greeting, GET wired:8080
+  │               └─ collect: ssh → df, /proc/meminfo, /proc/stat,
+  │                           systemctl, syncthing health
+  │    writes  ~/ultahost/data/events.jsonl, incidents.jsonl
+  │    emails  Gmail SMTP ──► alert recipients
+  │
+  │  qemu/KVM  customer-vps   Debian 13 · 2 vCPU · 1 GB · 4 GB disk
+  │    :22 sshd       ◄── forwarded from wired:2222
+  │    :80 nginx      ◄── forwarded from wired:8080
+  │    syncthing      127.0.0.1:8384, only read over ssh
+  ────────────────────────────────────────────────────────────────</code></pre>
+
+<h2 id="pages">The rest of these docs</h2>
+<ul>
+  <li><a href="/docs/dashboard.html">Dashboard</a>: every pane, what the states mean, logs, reboot, recipients, login.</li>
+  <li><a href="/docs/checks.html">Checks</a>: what is measured, where from, and the thresholds.</li>
+  <li><a href="/docs/incidents.html">Incidents and alerts</a>: when incidents open and close, the four emails, what gets logged.</li>
+  <li><a href="/docs/api.html">API</a>: the checker's HTTP endpoints and websocket, and the Worker in front of them.</li>
+  <li><a href="/docs/running.html">Running it</a>: the VM scripts, chaos switches, deploy, systemd units, dev server.</li>
+  <li><a href="/docs/limits.html">Limits</a>: what this PoC doesn't do, or does badly.</li>
+</ul>
+
+</div></main>
+<script src="/docs/nav.js"></script>
+</body>
+</html>

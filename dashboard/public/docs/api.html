@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ultahost docs · api</title>
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<nav>
+  <div class="brand">◆ ultahost docs</div>
+  <div class="sub">customer-health monitor · PoC</div>
+  <a href="/docs/index.html">overview</a>
+  <a href="/docs/dashboard.html">dashboard</a>
+  <a href="/docs/checks.html">checks</a>
+  <a href="/docs/incidents.html">incidents and alerts</a>
+  <a href="/docs/api.html" aria-current="page">api</a>
+  <a href="/docs/running.html">running it</a>
+  <a href="/docs/limits.html">limits</a>
+  <div class="back"><a href="/">← dashboard</a></div>
+</nav>
+<main><div class="page">
+
+<h1>API</h1>
+<p class="lede">The checker serves JSON on port 8787 and a websocket on <code>/ws</code>. The dashboard is its only client.</p>
+
+<h2 id="auth">Auth</h2>
+<p>There are two layers, and users only ever see the first.</p>
+<p><strong>Users log in at the Worker.</strong> The Cloudflare Worker in front of the dashboard checks the session cookie on every request. Without one, <code>/api/*</code> and <code>/ws</code> get <code>401 {"error":"unauthorized"}</code> and pages redirect to <code>/login</code>. With one, the Worker forwards <code>/api/*</code> and <code>/ws</code> to the checker, strips the browser's cookie, and adds <code>X-Checker-Token</code>.</p>
+<p><strong>The checker trusts the token.</strong> Every endpoint except <code>/api/health</code> requires <code>X-Checker-Token</code> to match <code>CHECKER_TOKEN</code> from <code>~/ultahost/secrets/checker.env</code> on <code>wired</code>. The comparison hashes both sides first and compares in constant time. The systemd unit refuses to start without that file, so the checker never runs open by accident. A wrong or missing token gets <code>401 {"error":"unauthorized"}</code>, or a bare <code>401</code> on a websocket upgrade.</p>
+<p>In development, Vite's proxy plays the Worker's part and adds the token from <code>dashboard/.env.local</code>. The token never reaches browser code in either setup. Every response carries <code>Access-Control-Allow-Origin: *</code>, and <code>OPTIONS</code> answers preflights for any path.</p>
+<p>The examples below call the checker directly. Through the Worker, drop the header and send the session cookie instead.</p>
+<pre><code>curl -H "X-Checker-Token: $CHECKER_TOKEN" http://wired:8787/api/status</code></pre>
+
+<h2 id="health">GET /api/health</h2>
+<p>No token needed on the checker. It says whether the tick loop is alive. Through the Worker it still needs a session, because the Worker gates every <code>/api</code> path.</p>
+<pre><code>{ "ok": true, "lastTick": 1797868341890, "samples": 22 }</code></pre>
+<p><code>lastTick</code> is epoch milliseconds, <code>null</code> before the first tick.</p>
+
+<h2 id="status">GET /api/status</h2>
+<p>The full snapshot, the same object the websocket pushes every tick. The path must match exactly: <code>/api/status?anything</code> is a 404. Trimmed from a real response:</p>
+<pre><code>{
+  "checkedAt": "2026-12-21T15:52:21.890Z",
+  "host": "customer-vps",
+  "reachable": true,
+  "http": { "status": 200, "ms": 8 },
+  "disk": { "pct": 25, "usedGb": 0.9, "totalGb": 3.7 },
+  "mem":  { "pct": 23.9, "usedMb": 231, "totalMb": 968 },
+  "cpu":  { "pct": 0.5 },
+  "checks": [
+    { "id": "reachable", "label": "reachable", "value": true,
+      "threshold": "crit after 2 failed checks", "state": "ok" },
+    { "id": "disk", "label": "disk", "state": "ok", "value": 25,
+      "threshold": "warn 80% · crit 90%" },
+    { "id": "syncthing", "label": "syncthing", "value": "running",
+      "threshold": "service active and health OK", "state": "ok" }
+    <span class="c">// ... website, response, mem, cpu</span>
+  ],
+  "uptime": { "pct24h": 95.45, "samples": 22 },
+  "history": [
+    { "t": 1797868261864, "reachable": false, "httpMs": null,
+      "disk": null, "mem": null, "cpu": null },
+    { "t": 1797868271867, "reachable": true, "httpMs": 6,
+      "disk": 25, "mem": 27.8, "cpu": 2.5 }
+    <span class="c">// ... up to 60 samples, oldest first</span>
+  ],
+  "incident": null,
+  "incidents": [
+    { "id": "inc-1797868181842", "startedAt": "2026-12-21T15:49:41.842Z",
+      "endedAt": "2026-12-21T15:50:21.855Z", "checks": ["syncthing"],
+      "summary": "syncthing crit" }
+  ],
+  "lastAlert": { "t": "2026-12-21T15:50:21.855Z",
+                 "message": "email sent: resolved after 40s: syncthing crit" },
+  "events": [ <span class="c">// last 50, newest first, same shape as /api/events</span> ],
+  "recipients": ["ops@customer.example"]
+}</code></pre>
+<p>Field notes:</p>
+<ul>
+  <li>Unknown numbers are <code>null</code>, never 0. When ssh failed, <code>disk</code>, <code>mem</code> and <code>cpu</code> have null fields, and those checks carry <code>lastSeen: { t, value }</code>.</li>
+  <li><code>uptime.pct24h</code> is misnamed: it is the share of reachable samples among the ones in memory (at most 360, one hour). <code>samples</code> is how many.</li>
+  <li><code>incident</code> is the open incident or <code>null</code>. <code>incidents</code> has the latest 20, newest first, the open one included.</li>
+  <li>Before the first tick the snapshot has <code>checkedAt: null</code> and empty <code>checks</code> and <code>history</code>, but already carries incidents, events and recipients loaded from disk.</li>
+</ul>
+
+<h2 id="events">GET /api/events</h2>
+<p>Recent events from memory, newest first. Query parameters:</p>
+<ul>
+  <li><code>limit</code>: 1 to 500, default 200. Out-of-range values are clamped.</li>
+  <li><code>level</code>: comma list, for example <code>crit,warn</code>. All levels when absent.</li>
+</ul>
+<pre><code>GET /api/events?limit=2&amp;level=ok
+
+[
+  { "id": "1797868271867-action-reachable", "t": "2026-12-21T15:51:11.867Z",
+    "level": "ok", "kind": "action", "source": "reachable",
+    "message": "back up after reboot, 14s" },
+  { "id": "1797868271867-state-syncthing", "t": "2026-12-21T15:51:11.867Z",
+    "level": "ok", "kind": "state", "source": "syncthing",
+    "message": "syncthing unknown → ok (running)" }
+]</code></pre>
+<p>Only the last 500 events are in memory. Older ones are in <code>events.jsonl</code> on <code>wired</code> and not served.</p>
+
+<h2 id="recipients">GET, PUT /api/recipients</h2>
+<pre><code>GET /api/recipients
+200 { "recipients": ["ops@customer.example"] }
+
+PUT /api/recipients
+Content-Type: application/json
+
+{ "recipients": ["ops@customer.example", "Owner@Customer.example "] }
+
+200 { "recipients": ["ops@customer.example", "owner@customer.example"] }</code></pre>
+<p>PUT replaces the whole list. Errors are all <code>400</code> with an <code>error</code> string and an <code>invalid</code> array:</p>
+<pre><code>{ "error": "body must be JSON: {\"recipients\": [...]}", "invalid": [] }
+{ "error": "recipients must be an array", "invalid": [] }
+{ "error": "invalid email address", "invalid": ["not-an-address"] }
+{ "error": "at most 10 recipients", "invalid": [] }</code></pre>
+<p>Any other method gets <code>405 {"error":"GET or PUT only"}</code>.</p>
+
+<h2 id="reboot">POST /api/actions/reboot</h2>
+<p>No body. Reboots the VM: graceful over ssh first, a QMP <code>system_reset</code> if ssh fails or takes over 5 seconds. The answer comes once the command has been sent, not once the VM is back.</p>
+<pre><code>202 { "ok": true, "method": "graceful" }     <span class="c">// or "reset"</span>
+409 { "ok": false, "error": "a reboot was already requested in the last 120s" }
+500 { "ok": false, "error": "reboot failed: qmp timeout" }
+405 { "ok": false, "error": "POST only" }</code></pre>
+<p>A 202 also logs <code>reboot requested (graceful)</code>. When the checker has seen <code>reachable</code> leave <code>ok</code> and come back, it logs <code>back up after reboot, Ns</code>.</p>
+
+<h2 id="ws">/ws</h2>
+<p>A websocket. The token is checked on the upgrade. There are two kinds of message, both JSON, and nothing is ever sent from the client.</p>
+<ul>
+  <li><strong>Snapshot</strong>: the bare <code>/api/status</code> object, once on connect and then after every tick. It has no <code>type</code> field. Each one replaces the last.</li>
+  <li><strong>Event</strong>: <code>{"type":"event","event":{...}}</code>, sent the moment an event happens, between ticks included (a reboot request, an email result).</li>
+</ul>
+<pre><code>{"type":"event","event":{"id":"1797868271867-action-reachable","t":"2026-12-21T15:51:11.867Z","level":"ok","kind":"action","source":"reachable","message":"back up after reboot, 14s"}}</code></pre>
+<p>There is no ping, resume or replay. The dashboard reconnects with backoff and fills the gap from the 50 events in the next snapshot.</p>
+
+<h2 id="worker">The Worker's own routes</h2>
+<table>
+  <thead><tr><th>route</th><th>what it does</th></tr></thead>
+  <tbody>
+    <tr><td><code>GET /login</code></td><td>The login page, or a redirect to <code>/</code> if the session is already valid.</td></tr>
+    <tr><td><code>POST /login</code></td><td>Form fields <code>username</code> and <code>password</code>. Right: <code>303</code> to <code>/</code> with the cookie. Wrong: <code>401</code> with the form. Too many: <code>429</code> with <code>Retry-After</code>.</td></tr>
+    <tr><td><code>POST /logout</code></td><td>Clears the cookie, <code>303</code> to <code>/login</code>.</td></tr>
+    <tr><td><code>/api/*</code>, <code>/ws</code></td><td>Proxied to <code>CHECKER_ORIGIN</code> with the token. <code>502 {"error":"checker unreachable"}</code> when the checker doesn't answer.</td></tr>
+    <tr><td>anything else</td><td>The built dashboard from <code>dashboard/dist</code>, after the session check.</td></tr>
+  </tbody>
+</table>
+
+</div></main>
+<script src="/docs/nav.js"></script>
+</body>
+</html>
