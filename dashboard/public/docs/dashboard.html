@@ -87,15 +87,15 @@ password  password</code></pre>
 <p>Each row has the time, a level glyph, the kind, the source and the message. Filter by level (<code>crit</code>, <code>warn</code>, <code>ok</code>, <code>info</code>, with counts) and by source (a check id like <code>disk</code>, or <code>checker</code>). The event kinds are listed on the <a href="/docs/incidents.html#events">incidents</a> page.</p>
 
 <h2 id="lab">Lab tab</h2>
-<p>Breaks the customer VM on purpose, so you can watch the checks, the incident and the emails react. Each row starts one scenario; while it runs, the row shows when it undoes itself and an <code>[ undo ]</code>. <code>[ reset all ]</code> undoes everything.</p>
+<p>Breaks the customer VM on purpose, so you can watch the checks, the incident and the emails react. Each row starts one scenario; while it runs, the row shows when it undoes itself and an <code>[ undo ]</code>. <code>[ reset all ]</code> undoes everything. Every scenario undoes itself after one minute.</p>
 <table>
   <thead><tr><th>scenario</th><th>what it does</th><th>trips</th><th>undo</th></tr></thead>
   <tbody>
-    <tr><td><code>disk-fill</code></td><td>fallocates <code>/var/tmp/ballast</code> until the root fs is 95% full</td><td>disk</td><td><code>disk-clear</code>, auto after 5 min</td></tr>
-    <tr><td><code>nginx-stop</code></td><td>stops nginx</td><td>website</td><td><code>nginx-start</code>, auto after 5 min</td></tr>
-    <tr><td><code>syncthing-stop</code></td><td>stops <code>syncthing@debian</code></td><td>syncthing</td><td><code>syncthing-start</code>, auto after 5 min</td></tr>
-    <tr><td><code>net-off</code></td><td>QMP <code>set_link net0</code> down, the VM's network cable pulled</td><td>reachable, website</td><td><code>net-on</code>, auto after 2 min</td></tr>
-    <tr><td><code>cpu-burn</code></td><td>one busy loop per core</td><td>cpu (warn after 5 min at 90%)</td><td><code>cpu-stop</code>, auto after 7 min</td></tr>
+    <tr><td><code>disk-fill</code></td><td>fallocates <code>/var/tmp/ballast</code> until the root fs is 95% full</td><td>disk</td><td><code>disk-clear</code></td></tr>
+    <tr><td><code>nginx-stop</code></td><td>stops nginx</td><td>website</td><td><code>nginx-start</code></td></tr>
+    <tr><td><code>syncthing-stop</code></td><td>stops <code>syncthing@debian</code></td><td>syncthing</td><td><code>syncthing-start</code></td></tr>
+    <tr><td><code>net-off</code></td><td>QMP <code>set_link net0</code> down, the VM's network cable pulled</td><td>reachable, website</td><td><code>net-on</code></td></tr>
+    <tr><td><code>cpu-burn</code></td><td>one busy loop per core</td><td>the cpu graph; the check needs 5 min at 90% to warn, so it stays green</td><td><code>cpu-stop</code></td></tr>
   </tbody>
 </table>
 <p>The checker runs them (<code>checker/src/chaos.js</code>) through the same ssh and QMP paths it uses for metrics and reboot, from a fixed list; <code>POST /api/chaos/:id</code> takes a scenario, its undo, or <code>reset</code>. Starting a running scenario again restarts its timer. Every start and undo is an <code>action</code> event from source <code>chaos</code> in the logs. The checker resets everything when it starts, so a restart never leaves the VM broken. A real incident from the lab sends real emails.</p>

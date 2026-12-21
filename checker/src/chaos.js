@@ -4,7 +4,7 @@ import { sshRun } from './collect.js';
 import { qmp } from './actions.js';
 import { event } from './incidents.js';
 
-const MIN = 60_000;
+const UNDO_MS = 60_000; // every scenario undoes itself after a minute
 const SSH_TIMEOUT_MS = 15_000;
 // CHAOS_UNDO_SCALE shortens every timer, for testing the auto undo without waiting minutes.
 const SCALE = Number(process.env.CHAOS_UNDO_SCALE) || 1;
@@ -18,29 +18,29 @@ const link = (/** @type {boolean} */ up) => () =>
 /** @type {Record<string, { undoId: string, undoMs: number, run: () => Promise<void>, undo: () => Promise<void> }>} */
 export const SCENARIOS = {
   'disk-fill': {
-    undoId: 'disk-clear', undoMs: 5 * MIN,
+    undoId: 'disk-clear', undoMs: UNDO_MS,
     // Grow /var/tmp/ballast until the root fs is ~95% used, as df's Use% counts it.
     run: ssh(`sudo bash -c 'f=/var/tmp/ballast; rm -f $f; read used avail <<<$(df -B1 --output=used,avail / | tail -1); ` +
       `fallocate -l $(( (used+avail)*95/100 - used )) $f'`),
     undo: ssh('sudo rm -f /var/tmp/ballast'),
   },
   'nginx-stop': {
-    undoId: 'nginx-start', undoMs: 5 * MIN,
+    undoId: 'nginx-start', undoMs: UNDO_MS,
     run: ssh('sudo systemctl stop nginx'),
     undo: ssh('sudo systemctl start nginx'),
   },
   'syncthing-stop': {
-    undoId: 'syncthing-start', undoMs: 5 * MIN,
+    undoId: 'syncthing-start', undoMs: UNDO_MS,
     run: ssh('sudo systemctl stop syncthing@debian'),
     undo: ssh('sudo systemctl start syncthing@debian'),
   },
   'net-off': {
-    undoId: 'net-on', undoMs: 2 * MIN,
+    undoId: 'net-on', undoMs: UNDO_MS,
     run: link(false),
     undo: link(true),
   },
   'cpu-burn': {
-    undoId: 'cpu-stop', undoMs: 7 * MIN, // cpu only warns after 5 min at 90%, so it needs longer
+    undoId: 'cpu-stop', undoMs: UNDO_MS,
     // One busy loop per core, pids kept in /run/cpu-burn.pids. Stop any earlier ones first.
     run: ssh(`sudo bash -c '[ -f /run/cpu-burn.pids ] && xargs -r kill < /run/cpu-burn.pids; ` +
       `for i in $(seq $(nproc)); do setsid nohup sh -c "while :; do :; done" </dev/null >/dev/null 2>&1 & echo $!; done > /run/cpu-burn.pids'`),
@@ -98,7 +98,7 @@ export async function run(id) {
     undo(id, 'auto').catch((err) => say(`chaos: ${id} auto undo failed: ${err.message}`));
   }, ms);
   running.set(id, { startedAt: old?.startedAt ?? Date.now(), undoAt: Date.now() + ms, timer });
-  say(`chaos: ${id} ${old ? 'refreshed' : 'started'} (undo in ${Math.round(s.undoMs / MIN)}m)`);
+  say(`chaos: ${id} ${old ? 'refreshed' : 'started'} (undo in ${Math.round(s.undoMs / 60_000)}m)`);
 }
 
 /** Undo everything, the network first so ssh works for the rest. */
