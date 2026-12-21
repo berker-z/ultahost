@@ -49,6 +49,7 @@ The checker runs every 10 seconds. It reads "reachable" from the guest's own ssh
 - `summary/` is the executive summary, served at `/summary`.
 - `SPEC.md` and `BACKLOG.md` are the spec and the backlog with its cut line.
 - `AI_LOG.md`, `COURSE_CORRECTIONS.md` and `ai-session.md` are how the AI was used: what it got wrong, where I steered it, and the session itself.
+- `TESTS.md` reports the automated and live tests.
 - `DEMO.md` is the demo script, and `BOARD.md` is the Copland board exported as a tree.
 
 ## Running it

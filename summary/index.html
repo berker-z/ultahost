@@ -91,6 +91,7 @@ ul.plain li::before { position: absolute; left: 0; font-family: "JetBrains Mono"
   <a href="#loop">how it works</a>
   <a href="#decisions">decisions</a>
   <a href="#scope">scope</a>
+  <a href="#tests">tests</a>
   <a href="#ai">how AI was used</a>
   <a href="#next">gaps and next</a>
   <div class="foot">updated 21 dec 2026<br>github.com/berker-z/ultahost</div>
@@ -106,7 +107,7 @@ ul.plain li::before { position: absolute; left: 0; font-family: "JetBrains Mono"
     <div class="kpi"><div class="v">~20s</div><div class="l">problem to email</div></div>
     <div class="kpi"><div class="v">1 + 1</div><div class="l">emails per incident</div></div>
     <div class="kpi"><div class="v">7</div><div class="l">checks per tick</div></div>
-    <div class="kpi"><div class="v">41</div><div class="l">commits, one per slice</div></div>
+    <div class="kpi"><div class="v">42</div><div class="l">commits, one per slice</div></div>
   </div>
   <p class="muted" style="margin-top:18px">Success metric: the share of critical incidents the customer hears about from us first. Second to that, time from problem to email.</p>
 </section>
@@ -192,6 +193,31 @@ flowchart LR
       <li>SSL expiry, reboot detection</li><li>Maintenance windows</li><li>DDoS (the provider's edge)</li>
     </ul></div>
   </div>
+</section>
+
+<section id="tests">
+  <h2>Tests</h2>
+  <p><b>7 automated tests, all passing</b> (<code>cd checker &amp;&amp; npm test</code>, about 60 ms). They test the pure rule code, so they need no server. The rest was tested live against the real VM and a real inbox. Full report in <a href="https://github.com/berker-z/ultahost/blob/main/TESTS.md">TESTS.md</a>.</p>
+  <table>
+    <tr><th>automated</th><th>what it proves</th></tr>
+    <tr><td>One outage, one alert each way</td><td class="why">Down and back gives exactly one DOWN and one RECOVERED email.</td></tr>
+    <tr><td>A single crit tick never pages</td><td class="why">A blip or a fast reboot opens no incident; it takes 2 checks in a row.</td></tr>
+    <tr><td>Unreachable means unknown, never zero</td><td class="why">A dead server shows last seen values, not 0% disk.</td></tr>
+    <tr><td>Flapping sends one unstable alert</td><td class="why">The third incident in 15 min is one email, not one per flap.</td></tr>
+    <tr><td>Uptime windows and coverage</td><td class="why">1h and 24h uptime are right, and say how far back they reach.</td></tr>
+    <tr><td>No data means no uptime</td><td class="why">Empty, not a fake 100%.</td></tr>
+    <tr><td>History stays small, gaps stay grey</td><td class="why">At most ~300 points; missing minutes never look healthy.</td></tr>
+  </table>
+  <table style="margin-top:22px">
+    <tr><th>live, end to end</th><th>result</th></tr>
+    <tr><td>Fill the disk</td><td class="why">Crit in ~20s, DOWN email, undone after 60s, closed "after 1m 00s", RECOVERED email.</td></tr>
+    <tr><td>Cut the network</td><td class="why">Reachable crit, inside metrics unknown with last values, one email each way.</td></tr>
+    <tr><td>Stop Syncthing</td><td class="why">Only syncthing red, website green, the email names the service.</td></tr>
+    <tr><td>Reboot</td><td class="why">Real reboot, back within a check, no incident. A second one within 2 min refused.</td></tr>
+    <tr><td>Restart the checker</td><td class="why">Events, incidents, recipients and history survive.</td></tr>
+    <tr><td>Login and access</td><td class="why">No session: redirect and 401. No token: the checker refuses. Docs and summary public.</td></tr>
+  </table>
+  <p class="muted" style="margin-top:16px">Not covered by automated tests: ssh collection, email sending, the Worker and the UI. Checked by hand.</p>
 </section>
 
 <section id="ai">
