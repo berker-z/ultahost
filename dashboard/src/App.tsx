@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { CHECKER_LABEL } from "./api";
 import { useNow, useSnapshot } from "./useSnapshot";
 import { WidgetFrame } from "./ui/WidgetFrame";
-import { Statusline, type Tab } from "./panes/Statusline";
+import { Nav, type Tab } from "./panes/Nav";
 import { Banner } from "./panes/Banner";
 import { Status } from "./panes/Status";
 import { Alerts } from "./panes/Alerts";
@@ -34,8 +34,9 @@ export function App() {
     : "/api/events: not found on the checker";
 
   return (
-    <>
-      <Statusline snap={snap} conn={live.conn} now={now} tab={tab} />
+    <div className="min-h-screen min-[800px]:flex">
+      <Nav snap={snap} conn={live.conn} now={now} tab={tab} />
+      <div className="flex-1 min-w-0">
       {snap && <Banner snap={snap} now={now} />}
       {!snap ? (
         <WidgetFrame title="STATUS">
@@ -60,6 +61,7 @@ export function App() {
           <Incidents snap={snap} now={now} />
         </main>
       )}
-    </>
+      </div>
+    </div>
   );
 }

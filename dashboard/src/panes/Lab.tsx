@@ -61,7 +61,7 @@ export function Lab({ snap, now }: { snap: Snapshot; now: number }) {
             const run = active.find((a) => a.id === s.id);
             return (
               <tr key={s.id} className={i ? "border-t border-faint/25" : ""}>
-                <td className="py-[7px] w-[22px]">{run ? <span className="text-yellow">▲</span> : <span className="text-faint">·</span>}</td>
+                <td className="py-[7px] w-[22px] align-top">{run ? <span className="text-yellow">▲</span> : <span className="text-faint">·</span>}</td>
                 <td className="py-[7px] w-[150px] align-top text-bright">{s.id}</td>
                 <td className="py-[7px] align-top">
                   <div className="text-muted">{s.what}</div>

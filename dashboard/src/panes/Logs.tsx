@@ -13,7 +13,7 @@ const MARK: Record<Level, [string, string]> = {
 
 const FLASH_MS = 4000;
 
-// Same look as the statusline's view switch.
+// A filter toggle, highlighted when on.
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button type="button" onClick={onClick}
