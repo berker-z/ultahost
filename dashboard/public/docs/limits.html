@@ -44,6 +44,7 @@
   <li><strong>Email only</strong>, through one Gmail account and its sending limits. No SMS, Slack or webhook.</li>
   <li><strong>No retry.</strong> An email that failed for every recipient stays "email due" in the log and is never sent again.</li>
   <li><strong>No reminders or escalation.</strong> An incident that stays open for a day sends exactly one email.</li>
+  <li><strong>The flapping thresholds are fixed.</strong> Three incidents in 15 minutes make one unstable incident, which closes after 10 clean minutes. They are constants, not per customer, and the first two incidents of a run still send their own pairs.</li>
 </ul>
 
 <h2 id="maintenance">No maintenance mode</h2>

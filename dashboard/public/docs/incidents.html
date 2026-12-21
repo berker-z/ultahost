@@ -22,7 +22,7 @@
 <main><div class="page">
 
 <h1>Incidents and alerts</h1>
-<p class="lede">An incident is a stretch of time in which something was critical. The customer gets one email when it opens and one when it closes, and nothing in between.</p>
+<p class="lede">An incident is a stretch of time in which something was critical. The customer gets one email when it opens and one when it closes, and nothing in between. A server that keeps falling over and coming back gets one "unstable" incident instead of a pair of emails per fall.</p>
 
 <h2 id="rules">Open and close</h2>
 <p>The logic is in <code>checker/src/incidents.js</code>, a pure function the server calls once per tick with that tick's checks. There is at most one open incident at a time.</p>
@@ -35,11 +35,15 @@
 <p>The incident's summary is the list of check ids that were crit, like <code>reachable, website crit</code>. When the VM dies, <code>website</code> fails on the same tick as <code>reachable</code>, so a real outage usually carries both.</p>
 <p>When the checker restarts it reloads <code>incidents.jsonl</code> and picks up an incident that was still open. The streak counters start from zero, so if everything is fine by then, it closes after two ticks and the "back up" email goes out.</p>
 
+<h2 id="flapping">Flapping</h2>
+<p>A server that dies and comes back every minute would otherwise send two emails a minute. So the checker counts incidents: when a third one opens within 15 minutes of the first, it opens as a flapping incident instead, with a summary like <code>flapping: down 3 times in 15 min (reachable, website)</code> and one "unstable" email. That incident stays open through every further fall and recovery, with no more email, and closes only after 10 minutes of clean ticks. Then one "stable again" email goes out.</p>
+<p>The first two incidents before it are ordinary ones and send their usual pairs, so an hour of flapping costs the customer six emails in all. The thresholds (3 incidents, 15 minutes, 10 minutes clean) are constants in <code>incidents.js</code>.</p>
+
 <h2 id="emails">One email per transition</h2>
 <p>When an incident opens or closes, the checker renders one email and sends a separate copy to each recipient, so nobody sees the other addresses. One failing address doesn't stop the others. Mail goes out through Gmail SMTP (<code>smtp.gmail.com:465</code>) using an app password from <code>~/ultahost/secrets/mail.env</code> on <code>wired</code>.</p>
 <p>Each transition also writes an <code>alert</code> event. It starts as <code>email due: ...</code>; the checker holds it back until the send finishes, then logs it as <code>email sent: ...</code> if at least one recipient got it, or leaves it as <code>email due: ...</code> if none did. Each failed address gets its own <code>system</code> warn event with the SMTP error, with the password masked. If <code>mail.env</code> is missing, the checker still runs, alerts stay "email due", and nothing is sent.</p>
 
-<h2 id="templates">The four templates</h2>
+<h2 id="templates">The five templates</h2>
 <p><code>checker/src/templates.js</code> picks one template per email. They are plain template literals with inline styles and tables, since that is all Gmail and Outlook render reliably, plus a plain-text version. Times are shown in Istanbul time.</p>
 <table class="wide">
   <thead><tr><th>template</th><th>used when</th><th>subject</th></tr></thead>
@@ -47,12 +51,14 @@
     <tr><td>server down</td><td>the incident includes <code>reachable</code></td><td><code>[customer-vps] ▲ DOWN · not responding since 18:52</code></td></tr>
     <tr><td>service down</td><td>server up, something else crit (Syncthing, the website)</td><td><code>[customer-vps] ▲ syncthing stopped · server is up</code></td></tr>
     <tr><td>disk full</td><td>disk is crit</td><td><code>[customer-vps] ▲ disk 95% full · ~12 min until full</code></td></tr>
+    <tr><td>unstable</td><td>a flapping incident opened</td><td><code>[customer-vps] ▲ UNSTABLE · down 3 times in 15 min</code></td></tr>
     <tr><td>recovered</td><td>the incident closed</td><td><code>[customer-vps] ✓ back up after 3m 05s</code></td></tr>
   </tbody>
 </table>
 <p>The order matters: a closed incident always gets "recovered", then reachability wins over disk, and disk over any other service. The down email lists the failed checks and the last seen disk, memory and CPU. The service email names the systemd unit and the command to start it again. The disk email shows used and free space, how fast it grew since its latest low point in the last hour, and when it fills at that rate.</p>
 <p>The recovered email says what came back. A server or website incident gets "customer-vps is responding again" and "Down from ... to ...". A disk incident gets "disk back to 41%", a stopped service "syncthing is running again", both under "✓ RECOVERED" with "Failing from ... to ...". The subject follows: <code>✓ back up after 3m 05s</code>, <code>✓ disk back to 41% after 9m 00s</code>, <code>✓ syncthing running again after 42s</code>. It says "All checks pass." only when they do; otherwise it names what is still warning. The uptime line says what it covers: "uptime 1h", or "uptime since HH:MM" when the checker restarted less than an hour ago.</p>
-<p>To look at all four without sending anything, run <code>npm run preview</code> in <code>checker/</code>. It renders them with sample data into <code>checker/preview/*.html</code>, with the recovered email three ways (server, disk, Syncthing). Every email links to the dashboard at <code>https://ultahost.berkerz.dev</code>. The design came from <code>mockup/email.html</code>.</p>
+<p>The unstable email lists the checks involved, says it won't email again until the server has been stable for 10 minutes, and suggests <code>journalctl -b -p err</code> and a look at memory. When a flapping incident closes, the recovered email says "stable again after 24m 12s".</p>
+<p>To look at all five without sending anything, run <code>npm run preview</code> in <code>checker/</code>. It renders them with sample data into <code>checker/preview/*.html</code>, with the recovered email four ways (server, disk, Syncthing, flapping). Every email links to the dashboard at <code>https://ultahost.berkerz.dev</code>. The design came from <code>mockup/email.html</code>.</p>
 
 <h2 id="recipients">Recipients</h2>
 <p>The list lives in <code>~/ultahost/data/recipients.json</code> on <code>wired</code>. On first start, when the file doesn't exist, it is seeded from <code>ALERT_TO</code> in <code>mail.env</code> (a comma list), or the sending Gmail address if that isn't set. After that the dashboard's Alerts pane edits it through <code>PUT /api/recipients</code>: at most 10 addresses, checked against a deliberately simple pattern, trimmed, lowercased and de-duplicated. A change takes effect on the next email and logs an <code>info</code> system event.</p>
