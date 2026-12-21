@@ -32,29 +32,32 @@
 <p>There are four parts. The <strong>customer VM</strong> is a real Debian 13 guest under qemu/KVM on <code>wired</code>, a NixOS server at home. It runs nginx with a small website and Syncthing as a second service. The <strong>checker</strong> is a Node service on the same host. Every 10 seconds it probes the VM from outside (does sshd answer, does the website answer and how fast) and reads disk, memory, CPU and Syncthing from inside over ssh. Rules turn those readings into <code>ok</code>, <code>warn</code>, <code>crit</code> or <code>unknown</code> per check. When something stays critical, the checker opens an incident and <strong>alerts</strong> by email through Gmail SMTP, once on open and once on close. The <strong>dashboard</strong> is a React page that holds a websocket to the checker and redraws on every tick. In production it sits behind a Cloudflare Worker, which does the login and adds the checker's token on the way through. The Worker reaches the checker, and the public reaches the customer's website, through one named Cloudflare tunnel that runs on <code>wired</code>.</p>
 <p>The checker does not run on the customer's VM. It sits next to it, on the host, which is where a hosting provider would put it: it keeps working when the guest is dead, and it can reset the guest through QEMU when ssh can't.</p>
 
-<pre><code>  browser ── ultahost.berkerz.dev ──► Cloudflare Worker
-                                        │  login, session cookie
-                                        │  /api/* and /ws  + X-Checker-Token
-                                        ▼
-  visitors                     ultahost-api.berkerz.dev
-     │                                  │
-  customer.berkerz.dev                  │
-     │      (both through one named Cloudflare tunnel)
-     ▼                                  ▼
-  wired (NixOS) ──────────────────────────────────────────────────
-  │  ultahost-cloudflared   the tunnel's end: → :8080 and → :8787
-  │  ultahost-checker  node, :8787, systemd user unit
-  │    every 10s ─┬─ probe:   wired:2222 ssh greeting, GET wired:8080
-  │               └─ collect: ssh → df, /proc/meminfo, /proc/stat,
-  │                           systemctl, syncthing health
-  │    writes  ~/ultahost/data/events.jsonl, incidents.jsonl
-  │    emails  Gmail SMTP ──► alert recipients
-  │
-  │  qemu/KVM  customer-vps   Debian 13 · 2 vCPU · 1 GB · 4 GB disk
-  │    :22 sshd       ◄── forwarded from wired:2222
-  │    :80 nginx      ◄── forwarded from wired:8080
-  │    syncthing      127.0.0.1:8384, only read over ssh
-  ────────────────────────────────────────────────────────────────</code></pre>
+<pre class="mermaid">flowchart TB
+  browser([browser]) -->|"ultahost.berkerz.dev"| worker["Cloudflare Worker<br/>login, adds token"]
+  worker -->|"/api, /ws"| api["ultahost-api.berkerz.dev"]
+  visitors([visitors]) --> site["customer.berkerz.dev"]
+  api --> tunnel[["named Cloudflare tunnel"]]
+  site --> tunnel
+  tunnel --> cfd
+  subgraph wired["wired · NixOS"]
+    cfd["cloudflared"] -->|":8787"| checker["ultahost-checker<br/>node :8787"]
+    checker --> data[("events.jsonl<br/>incidents.jsonl")]
+    subgraph vps["customer-vps · qemu/KVM"]
+      direction LR
+      sshd["sshd :22"]
+      nginx["nginx :80"]
+      sync["syncthing :8384"]
+    end
+    checker -->|"probe"| sshd
+    checker -->|"probe"| nginx
+    checker -.->|"ssh"| sync
+    cfd -->|":8080"| nginx
+  end
+  checker -->|"Gmail SMTP"| mail([alert recipients])
+</pre>
+<p>The browser talks only to the Worker at <code>ultahost.berkerz.dev</code>. It handles the login and session cookie, and forwards <code>/api/*</code> and <code>/ws</code> to <code>ultahost-api.berkerz.dev</code> with <code>X-Checker-Token</code> added. That host and the customer's site, <code>customer.berkerz.dev</code>, both come in through the same named tunnel, whose end is <code>ultahost-cloudflared</code> on <code>wired</code>: it hands the API to the checker on <code>:8787</code> and the site to <code>:8080</code>.</p>
+<p>The checker is <code>ultahost-checker</code>, a systemd user unit. Every 10 seconds it probes the VM from outside (the ssh greeting on <code>wired:2222</code>, an HTTP GET on <code>wired:8080</code>) and collects from inside over ssh: <code>df</code>, <code>/proc/meminfo</code>, <code>/proc/stat</code>, <code>nproc</code>, <code>systemctl</code> and Syncthing's health endpoint. It writes <code>~/ultahost/data/events.jsonl</code> and <code>incidents.jsonl</code>, and emails the alert recipients through Gmail SMTP.</p>
+<p>The VM is <code>customer-vps</code>: Debian 13, 2 vCPU, 1 GB RAM, a 4 GB disk. Its <code>:22</code> is forwarded from <code>wired:2222</code> and <code>:80</code> from <code>wired:8080</code>. Syncthing listens on <code>127.0.0.1:8384</code> and is only read over ssh.</p>
 
 <h2 id="pages">The rest of these docs</h2>
 <ul>
@@ -68,5 +71,21 @@
 
 </div></main>
 <script src="/docs/nav.js"></script>
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+mermaid.initialize({
+  startOnLoad: true,
+  theme: 'base',
+  flowchart: { useMaxWidth: false },
+  themeVariables: {
+    background: '#2e3440', mainBkg: '#3b4252', primaryColor: '#3b4252',
+    primaryBorderColor: '#81a1c1', nodeBorder: '#81a1c1',
+    primaryTextColor: '#d8dee9', textColor: '#d8dee9', nodeTextColor: '#d8dee9',
+    lineColor: '#616e88', edgeLabelBackground: '#2e3440',
+    clusterBkg: '#2e3440', clusterBorder: '#88c0d0', titleColor: '#88c0d0',
+    fontFamily: 'JetBrains Mono, monospace', fontSize: '13px',
+  },
+});
+</script>
 </body>
 </html>

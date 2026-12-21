@@ -47,6 +47,7 @@
   "disk": { "pct": 25, "usedGb": 0.9, "totalGb": 3.7 },
   "mem":  { "pct": 23.9, "usedMb": 231, "totalMb": 968 },
   "cpu":  { "pct": 0.5 },
+  "spec": { "cpus": 2, "memMb": 968, "diskGb": 3.7 },
   "checks": [
     { "id": "reachable", "label": "reachable", "value": true,
       "threshold": "crit after 2 failed checks", "state": "ok" },
@@ -56,13 +57,13 @@
       "threshold": "service active and health OK", "state": "ok" }
     <span class="c">// ... website, response, mem, cpu</span>
   ],
-  "uptime": { "pct24h": 95.45, "samples": 22 },
+  "uptime": { "pct": 100, "samples": 360, "since": "2026-12-21T14:52:31.712Z" },
   "history": [
     { "t": 1797868261864, "reachable": false, "httpMs": null,
       "disk": null, "mem": null, "cpu": null },
     { "t": 1797868271867, "reachable": true, "httpMs": 6,
       "disk": 25, "mem": 27.8, "cpu": 2.5 }
-    <span class="c">// ... up to 60 samples, oldest first</span>
+    <span class="c">// ... up to 360 samples (one hour), oldest first</span>
   ],
   "incident": null,
   "incidents": [
@@ -73,12 +74,20 @@
   "lastAlert": { "t": "2026-12-21T15:50:21.855Z",
                  "message": "email sent: resolved after 40s: syncthing crit" },
   "events": [ <span class="c">// last 50, newest first, same shape as /api/events</span> ],
-  "recipients": ["ops@customer.example"]
+  "recipients": ["ops@customer.example"],
+  "rules": [
+    { "id": "reachable", "when": "server unreachable", "note": "for 2 checks (20s)" },
+    { "id": "website", "when": "website answers ≥ 400 or not at all", "note": "for 2 checks (20s)" },
+    <span class="c">// ... disk, syncthing</span>
+    { "id": "recovered", "when": "it recovers", "note": "nothing failing for 2 checks (20s)", "ok": true }
+  ]
 }</code></pre>
 <p>Field notes:</p>
 <ul>
   <li>Unknown numbers are <code>null</code>, never 0. When ssh failed, <code>disk</code>, <code>mem</code> and <code>cpu</code> have null fields, and those checks carry <code>lastSeen: { t, value }</code>.</li>
-  <li><code>uptime.pct24h</code> is misnamed: it is the share of reachable samples among the ones in memory (at most 360, one hour). <code>samples</code> is how many.</li>
+  <li><code>uptime.pct</code> is the share of reachable samples among the ones in memory (at most 360, one hour), <code>samples</code> how many, and <code>since</code> when the oldest was taken. A <code>since</code> under an hour ago means the checker restarted. <code>history</code> carries all of them, about 30 KB.</li>
+  <li><code>spec</code> is the VM's size from the last good ssh reading (<code>nproc</code>, <code>MemTotal</code>, <code>df</code>), kept while the VM is down. Fields are null until the first reading.</li>
+  <li><code>rules</code> is when an email goes out, built by <code>alertRules()</code> in <code>incidents.js</code> from the thresholds the checker uses. The dashboard's Alerts pane renders it as is.</li>
   <li><code>incident</code> is the open incident or <code>null</code>. <code>incidents</code> has the latest 20, newest first, the open one included.</li>
   <li>Before the first tick the snapshot has <code>checkedAt: null</code> and empty <code>checks</code> and <code>history</code>, but already carries incidents, events and recipients loaded from disk.</li>
 </ul>

@@ -26,8 +26,7 @@
 
 <h2 id="history">History and uptime</h2>
 <ul>
-  <li><strong>Uptime is in memory.</strong> The checker keeps the last 360 samples, one hour at 10 seconds. "uptime 24h" in the dashboard and the recovered email is really "uptime over the last hour, at most", and it starts from zero whenever the checker restarts (every deploy). Real 7-day or 30-day uptime needs the samples on disk.</li>
-  <li><strong>The dashboard gets 10 minutes.</strong> The snapshot carries only the last 60 samples. The 24-hour strip fills one block of 48, the "last hour" sparklines fill 5 cells of 30, and the disk growth figures in the banner and email are computed over that window.</li>
+  <li><strong>One hour, in memory.</strong> The checker keeps the last 360 samples, one hour at 10 seconds, and sends all of them in every snapshot (about 30 KB). Uptime, the status strip, the sparklines and the disk growth figures cover that hour and nothing older. A restart (every deploy) starts it over, which is why the dashboard sometimes says "uptime since start" and the recovered email "uptime since HH:MM". Real 7-day or 30-day uptime needs the samples on disk.</li>
   <li><strong>Events and incidents survive restarts</strong>, but only the last 500 events are served. <code>events.jsonl</code> grows forever; there is no rotation.</li>
 </ul>
 
@@ -56,7 +55,6 @@
   <li><strong>Everything public goes through one tunnel on <code>wired</code>.</strong> The customer's site and the checker's API share the named tunnel. If <code>ultahost-cloudflared</code> stops, the dashboard shows "checker unreachable" and the site is gone for visitors, but the checker keeps checking and emailing from inside.</li>
   <li><strong>The checker's API is on the internet</strong> at <code>ultahost-api.berkerz.dev</code>, guarded only by the shared token. Nothing restricts it to requests from the Worker, and <code>/api/health</code> answers anyone.</li>
   <li><strong>Quick tunnels change URL.</strong> <code>tunnel-cf.sh quick</code>, the fallback when the named tunnel can't be set up, gives a <code>*.trycloudflare.com</code> address that changes every time the unit restarts, and it carries only the site, not the API.</li>
-  <li>The links in the alert emails point at <code>http://localhost:5173</code>, the dev server.</li>
 </ul>
 
 <h2 id="checks">Checks</h2>
@@ -70,11 +68,8 @@
 
 <h2 id="drift">Known mismatches</h2>
 <ul>
-  <li>The Alerts pane's "we email you when" list is static text and out of date: it says "5xx for 3 checks" where the checker uses any status of 400 or more for 2 ticks, and it leaves out Syncthing.</li>
-  <li>The statusline says <code>1 vCPU</code>; the VM has 2.</li>
+  <li>The statusline's <code>debian 13</code> is fixed text; vCPUs, RAM and disk are read from the VM.</li>
   <li>The dashboard and the emails say <code>hostco</code>, a placeholder brand, and the emails call the customer's site <code>kiln-and-crumb</code>.</li>
-  <li>The banner for a dead server says "no reply to ping or http". There is no ping; it is the ssh greeting and http.</li>
-  <li>The recovered email reads as if the server was down ("is responding again", "Down from ... to ...", "All checks pass") even when the incident was a full disk or a stopped service, and even if a warning is still active.</li>
   <li><code>/api/status</code> matches its path exactly, so a query string on it gives a 404.</li>
 </ul>
 
