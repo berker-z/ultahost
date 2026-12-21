@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>alert email templates · mockup</title>
+<style>
+  /* Page chrome for the preview only. The emails themselves use inline styles
+     and tables, because that is all Gmail and Outlook reliably render. */
+  body { margin: 0; background: #171c26; font-family: "JetBrains Mono", Menlo, Consolas, monospace; color: #d8dee9; display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+  nav { position: sticky; top: 0; height: 100vh; background: #262b35; padding: 16px; font-size: 13px; box-sizing: border-box; }
+  nav b { color: #eceff4; font-weight: 500; display: block; margin-bottom: 16px; }
+  nav a { display: block; color: #616e88; text-decoration: none; padding: 5px 0; }
+  nav a:hover { color: #88c0d0; }
+  nav p { color: #4c566a; font-size: 12px; line-height: 1.6; margin-top: 24px; }
+  main { padding: 24px 32px 80px; }
+  h2 { font-weight: 400; letter-spacing: .14em; color: #81a1c1; font-size: 16px; margin: 32px 0 6px; display: flex; gap: 10px; align-items: center; }
+  h2::after { content: ""; flex: 1; border-top: 1px solid rgba(76,86,106,.5); }
+  .subject { font-size: 13px; color: #616e88; margin-bottom: 12px; }
+  .subject span { color: #eceff4; }
+  .pair { display: grid; grid-template-columns: 620px 1fr; gap: 24px; align-items: start; }
+  pre { margin: 0; font-size: 12px; line-height: 1.55; color: #9aa3b5; background: #262b35; padding: 16px; white-space: pre-wrap; }
+  .tag { font-size: 11px; color: #4c566a; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 6px; }
+</style>
+</head>
+<body>
+<nav>
+  <b>◆ alert emails</b>
+  <a href="#down">1 · server down</a>
+  <a href="#service">2 · service down</a>
+  <a href="#disk">3 · disk full</a>
+  <a href="#recovered">4 · recovered</a>
+</nav>
+<main>
+
+<!-- ============================== 1 DOWN ============================== -->
+<h2 id="down">1 · SERVER DOWN</h2>
+<div class="subject">subject: <span>[customer-vps] ▲ DOWN · not responding since 18:52</span></div>
+<div class="pair">
+<div>
+<div class="tag">html</div>
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="background:#2e3440;border-collapse:collapse;font-family:'JetBrains Mono',Menlo,Consolas,monospace;color:#d8dee9;">
+  <tr><td style="background:#1e2a3a;padding:10px 24px;font-size:12px;color:#616e88;">◆ hostco <span style="color:#4c566a;">│</span> customer-vps <span style="color:#4c566a;">│</span> incident #14</td></tr>
+  <tr><td style="border-left:4px solid #bf616a;padding:24px 24px 8px;">
+    <div style="font-size:26px;letter-spacing:2px;color:#bf616a;font-weight:600;">▲ DOWN</div>
+    <div style="font-size:15px;color:#eceff4;margin-top:10px;">Your server is not responding.</div>
+    <div style="font-size:13px;color:#8892a6;margin-top:6px;line-height:1.6;">Since 18:52 (Istanbul), our probe gets no reply from customer-vps. Your website kiln-and-crumb is unreachable for visitors.</div>
+  </td></tr>
+  <tr><td style="padding:16px 24px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;border-collapse:collapse;">
+      <tr><td style="padding:6px 0;color:#bf616a;width:20px;">▲</td><td style="color:#eceff4;width:120px;">reachable</td><td style="color:#bf616a;">no reply × 3 checks</td></tr>
+      <tr><td style="padding:6px 0;border-top:1px solid #3b4252;color:#bf616a;">▲</td><td style="border-top:1px solid #3b4252;color:#eceff4;">website</td><td style="border-top:1px solid #3b4252;color:#bf616a;">timeout</td></tr>
+      <tr><td style="padding:6px 0;border-top:1px solid #3b4252;color:#4c566a;">○</td><td style="border-top:1px solid #3b4252;color:#8892a6;">disk</td><td style="border-top:1px solid #3b4252;color:#616e88;">last seen 25%</td></tr>
+      <tr><td style="padding:6px 0;border-top:1px solid #3b4252;color:#4c566a;">○</td><td style="border-top:1px solid #3b4252;color:#8892a6;">memory</td><td style="border-top:1px solid #3b4252;color:#616e88;">last seen 26%</td></tr>
+    </table>
+  </td></tr>
+  <tr><td style="padding:4px 24px 20px;font-size:13px;color:#8892a6;line-height:1.7;">
+    <div style="color:#616e88;font-size:11px;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;">what you can do</div>
+    · reboot it from the dashboard<br>
+    · if it was you (maintenance), you can ignore this<br>
+    · we'll email again the moment it's back
+  </td></tr>
+  <tr><td style="padding:0 24px 24px;">
+    <a href="https://status.example/customer-vps" style="display:inline-block;padding:9px 16px;border:1px solid #88c0d0;color:#88c0d0;text-decoration:none;font-size:13px;">open dashboard →</a>
+  </td></tr>
+</table>
+</div>
+<div>
+<div class="tag">plain text</div>
+<pre>▲ DOWN: customer-vps is not responding
+
+Since 18:52 (Istanbul), our probe gets no reply
+from customer-vps. Your website is unreachable.
+
+  ▲ reachable   no reply × 3 checks
+  ▲ website     timeout
+  ○ disk        last seen 25%
+  ○ memory      last seen 26%
+
+What you can do:
+  - reboot it from the dashboard
+  - if it was you (maintenance), ignore this
+  - we'll email again the moment it's back
+
+Dashboard: https://status.example/customer-vps</pre>
+</div>
+</div>
+
+<!-- ============================== 2 SERVICE ============================== -->
+<h2 id="service">2 · SERVICE DOWN, SERVER UP</h2>
+<div class="subject">subject: <span>[customer-vps] ▲ syncthing stopped · server is up</span></div>
+<div class="pair">
+<div>
+<div class="tag">html</div>
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="background:#2e3440;border-collapse:collapse;font-family:'JetBrains Mono',Menlo,Consolas,monospace;color:#d8dee9;">
+  <tr><td style="background:#1e2a3a;padding:10px 24px;font-size:12px;color:#616e88;">◆ hostco <span style="color:#4c566a;">│</span> customer-vps <span style="color:#4c566a;">│</span> incident #15</td></tr>
+  <tr><td style="border-left:4px solid #bf616a;padding:24px 24px 8px;">
+    <div style="font-size:26px;letter-spacing:2px;color:#bf616a;font-weight:600;">▲ SYNCTHING STOPPED</div>
+    <div style="font-size:15px;color:#eceff4;margin-top:10px;">Your server is up, but one service isn't.</div>
+    <div style="font-size:13px;color:#8892a6;margin-top:6px;line-height:1.6;">Since 19:04, syncthing on customer-vps is not running. Your website is fine; file sync is paused.</div>
+  </td></tr>
+  <tr><td style="padding:16px 24px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;border-collapse:collapse;">
+      <tr><td style="padding:6px 0;color:#bf616a;width:20px;">▲</td><td style="color:#eceff4;width:120px;">syncthing</td><td style="color:#bf616a;">inactive · health check failed</td></tr>
+      <tr><td style="padding:6px 0;border-top:1px solid #3b4252;color:#a3be8c;">●</td><td style="border-top:1px solid #3b4252;color:#eceff4;">website</td><td style="border-top:1px solid #3b4252;color:#a3be8c;">200 OK · 12 ms</td></tr>
+      <tr><td style="padding:6px 0;border-top:1px solid #3b4252;color:#a3be8c;">●</td><td style="border-top:1px solid #3b4252;color:#eceff4;">reachable</td><td style="border-top:1px solid #3b4252;color:#a3be8c;">yes</td></tr>
+    </table>
+  </td></tr>
+  <tr><td style="padding:4px 24px 20px;font-size:13px;color:#8892a6;line-height:1.7;">
+    <div style="color:#616e88;font-size:11px;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;">what you can do</div>
+    · <span style="color:#d8dee9;">sudo systemctl start syncthing@debian</span><br>
+    · or reboot from the dashboard
+  </td></tr>
+  <tr><td style="padding:0 24px 24px;"><a href="https://status.example/customer-vps" style="display:inline-block;padding:9px 16px;border:1px solid #88c0d0;color:#88c0d0;text-decoration:none;font-size:13px;">open dashboard →</a></td></tr>
+</table>
+</div>
+<div>
+<div class="tag">plain text</div>
+<pre>▲ SYNCTHING STOPPED on customer-vps (server is up)
+
+Since 19:04, syncthing is not running.
+Your website is fine; file sync is paused.
+
+  ▲ syncthing   inactive · health check failed
+  ● website     200 OK · 12 ms
+  ● reachable   yes
+
+Fix: sudo systemctl start syncthing@debian
+     or reboot from the dashboard
+
+Dashboard: https://status.example/customer-vps</pre>
+</div>
+</div>
+
+<!-- ============================== 3 DISK ============================== -->
+<h2 id="disk">3 · DISK FULL</h2>
+<div class="subject">subject: <span>[customer-vps] ▲ disk 95% full · ~12 min until full</span></div>
+<div class="pair">
+<div>
+<div class="tag">html</div>
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="background:#2e3440;border-collapse:collapse;font-family:'JetBrains Mono',Menlo,Consolas,monospace;color:#d8dee9;">
+  <tr><td style="background:#1e2a3a;padding:10px 24px;font-size:12px;color:#616e88;">◆ hostco <span style="color:#4c566a;">│</span> customer-vps <span style="color:#4c566a;">│</span> incident #16</td></tr>
+  <tr><td style="border-left:4px solid #bf616a;padding:24px 24px 8px;">
+    <div style="font-size:26px;letter-spacing:2px;color:#bf616a;font-weight:600;">▲ DISK 95% FULL</div>
+    <div style="font-size:15px;color:#eceff4;margin-top:10px;">Your server is about to run out of space.</div>
+    <div style="font-size:13px;color:#8892a6;margin-top:6px;line-height:1.6;">When the disk is full, your site and database stop being able to write: uploads, orders and logs fail.</div>
+  </td></tr>
+  <tr><td style="padding:16px 24px;">
+    <div style="font-size:13px;letter-spacing:-1px;"><span style="color:#bf616a;">███████████████████</span><span style="color:#4c566a;">░</span> <span style="color:#eceff4;letter-spacing:0;">95%</span> <span style="color:#616e88;letter-spacing:0;">3.6 / 3.8 GB · 182 MB free</span></div>
+    <div style="font-size:12px;color:#616e88;margin-top:8px;">grew 52 points in 40 min · alert at 90%</div>
+  </td></tr>
+  <tr><td style="padding:4px 24px 20px;font-size:13px;color:#8892a6;line-height:1.7;">
+    <div style="color:#616e88;font-size:11px;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;">what you can do</div>
+    · find what grew: <span style="color:#d8dee9;">sudo du -xh / | sort -h | tail</span><br>
+    · old logs and backups are the usual suspects<br>
+    · or upgrade to a bigger disk
+  </td></tr>
+  <tr><td style="padding:0 24px 24px;"><a href="https://status.example/customer-vps" style="display:inline-block;padding:9px 16px;border:1px solid #88c0d0;color:#88c0d0;text-decoration:none;font-size:13px;">open dashboard →</a></td></tr>
+</table>
+</div>
+<div>
+<div class="tag">plain text</div>
+<pre>▲ DISK 95% FULL on customer-vps
+
+3.6 / 3.8 GB used, 182 MB free.
+Grew 52 points in 40 min. Alert threshold: 90%.
+
+When the disk is full, your site can't write:
+uploads, orders and logs fail.
+
+Find what grew:
+  sudo du -xh / | sort -h | tail
+
+Dashboard: https://status.example/customer-vps</pre>
+</div>
+</div>
+
+<!-- ============================== 4 RECOVERED ============================== -->
+<h2 id="recovered">4 · RECOVERED</h2>
+<div class="subject">subject: <span>[customer-vps] ✓ back up after 4m 12s</span></div>
+<div class="pair">
+<div>
+<div class="tag">html</div>
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="background:#2e3440;border-collapse:collapse;font-family:'JetBrains Mono',Menlo,Consolas,monospace;color:#d8dee9;">
+  <tr><td style="background:#1e2a3a;padding:10px 24px;font-size:12px;color:#616e88;">◆ hostco <span style="color:#4c566a;">│</span> customer-vps <span style="color:#4c566a;">│</span> incident #14 closed</td></tr>
+  <tr><td style="border-left:4px solid #a3be8c;padding:24px 24px 8px;">
+    <div style="font-size:26px;letter-spacing:2px;color:#a3be8c;font-weight:600;">✓ BACK UP</div>
+    <div style="font-size:15px;color:#eceff4;margin-top:10px;">customer-vps is responding again.</div>
+    <div style="font-size:13px;color:#8892a6;margin-top:6px;line-height:1.6;">Down from 18:52 to 18:56 · <span style="color:#eceff4;">4m 12s</span>. All checks pass.</div>
+  </td></tr>
+  <tr><td style="padding:16px 24px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;border-collapse:collapse;">
+      <tr><td style="padding:6px 0;color:#a3be8c;width:20px;">●</td><td style="color:#eceff4;width:120px;">reachable</td><td style="color:#a3be8c;">yes</td></tr>
+      <tr><td style="padding:6px 0;border-top:1px solid #3b4252;color:#a3be8c;">●</td><td style="border-top:1px solid #3b4252;color:#eceff4;">website</td><td style="border-top:1px solid #3b4252;color:#a3be8c;">200 OK · 14 ms</td></tr>
+      <tr><td style="padding:6px 0;border-top:1px solid #3b4252;color:#a3be8c;">●</td><td style="border-top:1px solid #3b4252;color:#eceff4;">disk</td><td style="border-top:1px solid #3b4252;color:#a3be8c;">25%</td></tr>
+    </table>
+  </td></tr>
+  <tr><td style="padding:4px 24px 20px;font-size:13px;color:#8892a6;line-height:1.7;">uptime 24h: <span style="color:#eceff4;">99.71%</span> · this incident is in your dashboard's log.</td></tr>
+  <tr><td style="padding:0 24px 24px;"><a href="https://status.example/customer-vps" style="display:inline-block;padding:9px 16px;border:1px solid #88c0d0;color:#88c0d0;text-decoration:none;font-size:13px;">open dashboard →</a></td></tr>
+</table>
+</div>
+<div>
+<div class="tag">plain text</div>
+<pre>✓ BACK UP: customer-vps is responding again
+
+Down from 18:52 to 18:56 (4m 12s).
+All checks pass.
+
+  ● reachable   yes
+  ● website     200 OK · 14 ms
+  ● disk        25%
+
+Uptime 24h: 99.71%</pre>
+</div>
+</div>
+
+</main>
+</body>
+</html>

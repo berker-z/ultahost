@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="nord">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>customer-vps · status</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Copland's nord roles, as raw RGB triplets so alpha works. */
+:root {
+  --surface: 38 43 53; --raised: 49 56 71; --bar: 30 42 58; --divider: 23 28 38;
+  --ink: 216 222 233; --bright: 236 239 244; --muted: 97 110 136; --faint: 76 86 106;
+  --accent: 136 192 208; --red: 191 97 106; --orange: 208 135 112; --yellow: 235 203 139;
+  --green: 163 190 140; --magenta: 180 142 173; --blue: 129 161 193; --cyan: 136 192 208;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 15px; }
+body {
+  background: rgb(var(--divider)); color: rgb(var(--ink));
+  font-family: "JetBrains Mono", monospace; min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: rgb(var(--accent)); color: rgb(var(--surface)); }
+button { font: inherit; background: none; border: 0; color: inherit; cursor: pointer; }
+
+.red { color: rgb(var(--red)); } .yellow { color: rgb(var(--yellow)); } .green { color: rgb(var(--green)); }
+.blue { color: rgb(var(--blue)); } .muted { color: rgb(var(--muted)); } .faint { color: rgb(var(--faint)); }
+.bright { color: rgb(var(--bright)); } .accent { color: rgb(var(--accent)); } .orange { color: rgb(var(--orange)); }
+
+/* Statusline, copland's bg-bar strip. */
+.statusline {
+  display: flex; gap: 10px; align-items: center; padding: 6px 16px;
+  background: rgb(var(--bar)); color: rgb(var(--muted)); font-size: 12px; white-space: nowrap;
+}
+.statusline .sep { color: rgb(var(--faint)); }
+.statusline .spacer { flex: 1; }
+.demo button { color: rgb(var(--muted)); padding: 0 4px; }
+.demo button:hover { color: rgb(var(--accent)); }
+.demo button.on { color: rgb(var(--bright)); background: rgb(var(--raised)); }
+
+/* 1px divider grid between panes, as in copland. */
+.grid {
+  display: grid; gap: 1px; background: rgb(var(--divider));
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.span2 { grid-column: span 2; } .span3 { grid-column: span 3; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .span2, .span3 { grid-column: auto; } }
+
+/* WidgetFrame: title inside a horizontal rule, flat surface. */
+.pane { background: rgb(var(--surface)); display: flex; flex-direction: column; min-height: 0; }
+.pane > header {
+  display: flex; align-items: center; gap: 10px; padding: 12px 16px 0; white-space: nowrap; user-select: none;
+}
+.pane > header .title { font-size: 1.2rem; letter-spacing: 0.14em; color: rgb(var(--blue)); transition: color .15s; }
+.pane:hover > header .title { color: rgb(var(--accent)); }
+.pane > header .meta { font-size: 12px; color: rgb(var(--muted)); }
+.pane > header .rule { flex: 1; min-width: 1rem; border-top: 1px solid rgb(var(--faint) / .5); transition: border-color .15s; }
+.pane:hover > header .rule { border-color: rgb(var(--accent) / .4); }
+.pane > .body { padding: 16px; flex: 1; }
+.label { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: rgb(var(--muted)); }
+
+/* Incident banner: only present when something is wrong. */
+.banner { padding: 10px 16px; font-size: 13px; display: none; gap: 10px; align-items: baseline; }
+.banner.show { display: flex; }
+.banner.crit { background: rgb(var(--red) / .16); border-left: 3px solid rgb(var(--red)); }
+.banner.warn { background: rgb(var(--yellow) / .12); border-left: 3px solid rgb(var(--yellow)); }
+
+/* Status hero */
+.hero { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.hero .state { font-size: 2.4rem; font-weight: 600; letter-spacing: .08em; }
+.hero .since { color: rgb(var(--muted)); font-size: 13px; }
+.kv { display: grid; grid-template-columns: repeat(3, auto); gap: 6px 28px; margin-top: 16px; justify-content: start; }
+.kv .v { font-size: 1.3rem; color: rgb(var(--bright)); }
+
+/* Uptime strip: one block per hour, 48h. */
+.strip { display: flex; gap: 2px; margin-top: 18px; }
+.strip i { flex: 1; height: 18px; background: rgb(var(--green) / .75); }
+.strip i.w { background: rgb(var(--yellow)); } .strip i.d { background: rgb(var(--red)); }
+.strip-axis { display: flex; justify-content: space-between; font-size: 11px; color: rgb(var(--faint)); margin-top: 4px; }
+
+/* Checks table */
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+td { padding: 7px 0; vertical-align: baseline; white-space: nowrap; }
+tr + tr td { border-top: 1px solid rgb(var(--faint) / .25); }
+td.g { width: 22px; } td.n { color: rgb(var(--bright)); width: 120px; }
+td.bar { letter-spacing: -.5px; }
+td.v { text-align: right; width: 90px; } td.t { color: rgb(var(--faint)); padding-left: 18px; font-size: 12px; }
+
+.spark { font-size: 20px; line-height: 1; letter-spacing: -1px; color: rgb(var(--cyan)); margin: 6px 0 2px; overflow: hidden; white-space: nowrap; }
+.spark-row + .spark-row { margin-top: 14px; }
+.spark-row .top { display: flex; justify-content: space-between; font-size: 12px; }
+
+ul.list { list-style: none; font-size: 13px; }
+ul.list li { display: flex; gap: 10px; padding: 6px 0; align-items: baseline; }
+ul.list li + li { border-top: 1px solid rgb(var(--faint) / .25); }
+ul.list .when { color: rgb(var(--faint)); width: 92px; flex-shrink: 0; }
+ul.list .dur { margin-left: auto; color: rgb(var(--muted)); }
+
+.rule-line { font-size: 13px; padding: 4px 0; }
+.rule-line .k { color: rgb(var(--bright)); }
+.note { font-size: 12px; color: rgb(var(--faint)); margin-top: 12px; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<div class="statusline">
+  <span class="bright">◆ hostco</span><span class="sep">│</span>
+  <span>customer-vps</span><span class="sep">│</span>
+  <span>debian 13 · 1 vCPU · 1 GB · 4 GB</span><span class="sep">│</span>
+  <span id="sl-state"></span>
+  <span class="spacer"></span>
+  <span class="demo faint">mock state:
+    <button data-s="ok" class="on">healthy</button>
+    <button data-s="disk">disk filling</button>
+    <button data-s="down">down</button>
+  </span>
+  <span class="sep">│</span><span id="clock"></span>
+</div>
+
+<div id="banner" class="banner"></div>
+
+<div class="grid">
+  <!-- STATUS -->
+  <section class="pane span2">
+    <header><span class="faint">──</span><span class="title">STATUS</span><span class="meta">checked every 10s from outside</span><span class="rule"></span></header>
+    <div class="body">
+      <div class="hero"><span class="state" id="hero-state"></span><span class="since" id="hero-since"></span></div>
+      <div class="kv">
+        <span class="label">uptime 24h</span><span class="label">uptime 7d</span><span class="label">uptime 30d</span>
+        <span class="v" id="u24"></span><span class="v" id="u7"></span><span class="v" id="u30"></span>
+      </div>
+      <div class="strip" id="strip"></div>
+      <div class="strip-axis"><span>48h ago</span><span>24h</span><span>now</span></div>
+    </div>
+  </section>
+
+  <!-- ALERTS -->
+  <section class="pane">
+    <header><span class="faint">──</span><span class="title">ALERTS</span><span class="rule"></span></header>
+    <div class="body">
+      <div class="label">we email you when</div>
+      <div class="rule-line"><span class="red">▲</span> <span class="k">server unreachable</span> <span class="muted">for 2 checks (20s)</span></div>
+      <div class="rule-line"><span class="red">▲</span> <span class="k">site returns 5xx</span> <span class="muted">for 3 checks</span></div>
+      <div class="rule-line"><span class="red">▲</span> <span class="k">disk ≥ 90%</span></div>
+      <div class="rule-line"><span class="green">✓</span> <span class="k">it recovers</span> <span class="muted">one message, once</span></div>
+      <div class="label" style="margin-top:16px">send to</div>
+      <div class="rule-line">ops@customer.example <span class="green">● verified</span></div>
+      <div class="label" style="margin-top:16px">last sent</div>
+      <div class="rule-line" id="last-alert"></div>
+    </div>
+  </section>
+
+  <!-- CHECKS -->
+  <section class="pane span2">
+    <header><span class="faint">──</span><span class="title">CHECKS</span><span class="meta" id="checks-meta"></span><span class="rule"></span></header>
+    <div class="body"><table id="checks"></table></div>
+  </section>
+
+  <!-- TRENDS -->
+  <section class="pane">
+    <header><span class="faint">──</span><span class="title">LAST HOUR</span><span class="rule"></span></header>
+    <div class="body" id="trends"></div>
+  </section>
+
+  <!-- INCIDENTS -->
+  <section class="pane span3">
+    <header><span class="faint">──</span><span class="title">INCIDENTS</span><span class="meta">last 30 days</span><span class="rule"></span></header>
+    <div class="body"><ul class="list" id="incidents"></ul></div>
+  </section>
+</div>
+
+<script>
+// Mock data only. Three states the real build will produce from live checks.
+const STATES = {
+  ok: {
+    hero: ["● ONLINE", "green"], since: "up 6d 4h · last reboot dec 15 14:02",
+    up: ["100%", "99.94%", "99.97%"], down: [], warn: [],
+    banner: null, lastAlert: '<span class="green">✓</span> recovered · dec 19 03:14',
+    checks: [
+      ["ok", "reachable", null, "yes", "ping 18 ms"],
+      ["ok", "website", null, "200 OK", "http :80"],
+      ["ok", "response", null, "142 ms", "amber > 800 ms"],
+      ["ok", "disk", 41, "1.6/4 GB", "amber 80% · alert 90%"],
+      ["ok", "memory", 38, "390 MB", "amber 85%"],
+      ["ok", "cpu", 12, "load 0.12", "amber > 90% for 5 min"],
+    ],
+    lat: [140,138,151,149,142,160,139,137,144,150,155,148,141,139,146,152,147,143,140,138,145,149,151,142,139,141,148,153,147,142],
+    cpu: [8,10,9,12,11,15,9,8,10,12,13,11,9,8,10,14,12,11,9,10,12,13,11,10,9,8,11,13,12,12],
+    disk: [40,40,40,40,41,41,41,41,41,41,41,41,41,41,41,41,41,41,41,41,41,41,41,41,41,41,41,41,41,41],
+    projection: "full in ~140 days at the current rate",
+  },
+  disk: {
+    hero: ["● ONLINE", "yellow"], since: "up 6d 4h · 1 warning",
+    up: ["100%", "99.94%", "99.97%"], down: [], warn: [46, 47],
+    banner: ["crit", '<span class="red">▲</span><span class="bright">disk 93% full</span><span class="muted">grew 52 points in the last 40 min · full in ~12 min at this rate · we emailed you at 18:41</span>'],
+    lastAlert: '<span class="red">▲</span> disk ≥ 90% · today 18:41',
+    checks: [
+      ["ok", "reachable", null, "yes", "ping 19 ms"],
+      ["ok", "website", null, "200 OK", "http :80"],
+      ["warn", "response", null, "910 ms", "amber > 800 ms"],
+      ["crit", "disk", 93, "3.7/4 GB", "amber 80% · alert 90%"],
+      ["ok", "memory", 44, "450 MB", "amber 85%"],
+      ["ok", "cpu", 22, "load 0.31", "amber > 90% for 5 min"],
+    ],
+    lat: [140,142,151,149,160,190,240,310,420,500,610,700,760,820,870,910,880,900,930,910,905,915,920,910,900,915,925,918,912,910],
+    cpu: [8,10,12,18,22,25,20,22,24,21,23,22,20,21,22,24,22,23,21,20,22,23,24,22,21,20,22,23,22,22],
+    disk: [41,41,41,42,45,50,55,58,62,66,70,73,76,79,81,83,85,86,87,88,89,90,90,91,91,92,92,93,93,93],
+    projection: "full in ~12 min at the current rate",
+  },
+  down: {
+    hero: ["▲ DOWN", "red"], since: "unreachable since 18:52 (4 min) · 24 checks failed",
+    up: ["99.72%", "99.90%", "99.96%"], down: [47], warn: [],
+    banner: ["crit", '<span class="red">▲</span><span class="bright">your server is not responding</span><span class="muted">since 18:52 · no reply to ping or http from our probe · we emailed you at 18:52 · we will email again when it is back</span>'],
+    lastAlert: '<span class="red">▲</span> unreachable · today 18:52',
+    checks: [
+      ["crit", "reachable", null, "no", "no ping reply × 24"],
+      ["crit", "website", null, "timeout", "http :80"],
+      ["unk", "response", null, "—", "no data while down"],
+      ["unk", "disk", 41, "—", "last seen 41%"],
+      ["unk", "memory", 38, "—", "last seen 38%"],
+      ["unk", "cpu", 12, "—", "last seen 12%"],
+    ],
+    lat: [140,138,151,149,142,160,139,137,144,150,155,148,141,139,146,152,147,143,140,138,145,149,151,0,0,0,0,0,0,0],
+    cpu: [8,10,9,12,11,15,9,8,10,12,13,11,9,8,10,14,12,11,9,10,12,13,11,0,0,0,0,0,0,0],
+    disk: [41,41,41,41,41,41,41,41,41,41,41,41,41,41,41,41,41,41,41,41,41,41,41,0,0,0,0,0,0,0],
+    projection: "no data while the server is down",
+  },
+};
+
+const INCIDENTS = [
+  ["dec 19 03:02", "red", "▲", "unreachable", "recovered by itself", "12 min"],
+  ["dec 15 14:00", "muted", "↻", "reboot", "you rebooted from the panel", "2 min"],
+  ["dec 08 22:40", "yellow", "●", "disk 84%", "warning only, cleared after cleanup", "3 h"],
+  ["nov 30 09:15", "red", "▲", "site 5xx", "nginx returned 502", "6 min"],
+];
+
+const GLYPH = { ok: ["●", "green"], warn: ["●", "yellow"], crit: ["▲", "red"], unk: ["○", "faint"] };
+const BLOCKS = "▁▂▃▄▅▆▇█";
+
+function bar(pct, tone) {
+  if (pct == null) return "";
+  const n = Math.round(pct / 5);
+  return `<span class="${tone}">${"█".repeat(n)}</span><span class="faint">${"░".repeat(20 - n)}</span> <span class="muted">${pct}%</span>`;
+}
+function spark(vals, max) {
+  return vals.map(v => v === 0 ? '<span class="red">·</span>' : BLOCKS[Math.min(7, Math.floor(v / max * 8))]).join("");
+}
+
+function render(key) {
+  const s = STATES[key];
+  document.querySelectorAll(".demo button").forEach(b => b.classList.toggle("on", b.dataset.s === key));
+
+  const [hTxt, hTone] = s.hero;
+  const hero = document.getElementById("hero-state");
+  hero.textContent = hTxt; hero.className = "state " + hTone;
+  document.getElementById("hero-since").textContent = s.since;
+  document.getElementById("sl-state").innerHTML = `<span class="${hTone}">${hTxt.toLowerCase()}</span>`;
+  ["u24", "u7", "u30"].forEach((id, i) => document.getElementById(id).textContent = s.up[i]);
+
+  document.getElementById("strip").innerHTML = Array.from({ length: 48 }, (_, i) =>
+    `<i class="${s.down.includes(i) || i === 21 ? "d" : s.warn.includes(i) ? "w" : ""}" title="${48 - i}h ago"></i>`).join("");
+
+  const b = document.getElementById("banner");
+  b.className = "banner" + (s.banner ? " show " + s.banner[0] : "");
+  b.innerHTML = s.banner ? s.banner[1] : "";
+  document.getElementById("last-alert").innerHTML = s.lastAlert;
+
+  const bad = s.checks.filter(c => c[0] === "crit").length, warn = s.checks.filter(c => c[0] === "warn").length;
+  document.getElementById("checks-meta").textContent =
+    bad ? `${bad} failing` + (warn ? ` · ${warn} warning` : "") : warn ? `${warn} warning` : "all passing";
+  document.getElementById("checks").innerHTML = s.checks.map(([st, name, pct, val, thr]) => {
+    const [g, tone] = GLYPH[st];
+    return `<tr><td class="g ${tone}">${g}</td><td class="n">${name}</td>
+      <td class="bar">${bar(pct, st === "unk" ? "faint" : tone)}</td>
+      <td class="v ${st === "unk" ? "faint" : st === "ok" ? "" : tone}">${val}</td><td class="t">${thr}</td></tr>`;
+  }).join("");
+
+  document.getElementById("trends").innerHTML = [
+    ["response ms", s.lat, 1000, s.lat.at(-1) ? s.lat.at(-1) + " ms" : "—"],
+    ["cpu %", s.cpu, 100, s.cpu.at(-1) ? s.cpu.at(-1) + "%" : "—"],
+    ["disk %", s.disk, 100, s.disk.at(-1) ? s.disk.at(-1) + "%" : "—"],
+  ].map(([l, v, m, now]) => `<div class="spark-row"><div class="top"><span class="label">${l}</span><span class="bright">${now}</span></div>
+    <div class="spark">${spark(v, m)}</div></div>`).join("") +
+    `<p class="note">${s.projection}</p>`;
+
+  document.getElementById("incidents").innerHTML = INCIDENTS.map(([w, t, g, what, why, d]) =>
+    `<li><span class="when">${w}</span><span class="${t}">${g}</span><span class="bright">${what}</span><span class="muted">${why}</span><span class="dur">${d}</span></li>`).join("");
+}
+
+document.querySelectorAll(".demo button").forEach(b => b.onclick = () => render(b.dataset.s));
+const tick = () => document.getElementById("clock").textContent = new Date().toTimeString().slice(0, 5);
+tick(); setInterval(tick, 10000);
+render("ok");
+</script>
+</body>
+</html>
