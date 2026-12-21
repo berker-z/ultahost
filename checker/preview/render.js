@@ -7,13 +7,14 @@ import { down, serviceDown, diskFull, recovered, esc } from '../src/templates.js
 const dir = path.dirname(new URL(import.meta.url).pathname);
 const now = Date.parse('2026-12-21T16:04:00Z'); // 19:04 in Istanbul
 const ago = (/** @type {number} */ min) => new Date(now - min * 60000).toISOString();
-const history = (/** @type {(i: number) => object} */ f) => Array.from({ length: 60 }, (_, i) => ({
-  t: now - (59 - i) * 10000, reachable: true, httpMs: 12, disk: 25, mem: 26, cpu: 1, ...f(i) }));
+const N = 360; // an hour of 10s samples, as the checker sends
+const history = (/** @type {(i: number) => object} */ f) => Array.from({ length: N }, (_, i) => ({
+  t: now - (N - 1 - i) * 10000, reachable: true, httpMs: 12, disk: 25, mem: 26, cpu: 1, ...f(i) }));
 
 /** @type {any} */
 const healthy = {
   host: 'customer-vps', reachable: true, http: { status: 200, ms: 12 },
-  disk: { pct: 25, usedGb: 0.9, totalGb: 3.7 }, uptime: { pct24h: 99.71 }, history: history(() => ({})),
+  disk: { pct: 25, usedGb: 0.9, totalGb: 3.7 }, uptime: { pct: 99.72, since: ago(60) }, history: history(() => ({})),
   checks: [
     { id: 'reachable', label: 'reachable', state: 'ok', value: true },
     { id: 'website', label: 'website', state: 'ok', value: 200 },
@@ -32,7 +33,7 @@ const snap = (over, checks) => ({
 
 const emails = {
   'down': down({ id: 'inc-1', startedAt: ago(1), endedAt: null, checks: ['reachable', 'website'], summary: 'reachable, website crit' },
-    snap({ reachable: false, http: { status: null, ms: null }, history: history((i) => ({ reachable: i < 57 })) }, [
+    snap({ reachable: false, http: { status: null, ms: null }, history: history((i) => ({ reachable: i < N - 3 })) }, [
       { id: 'reachable', label: 'reachable', state: 'crit', value: false },
       { id: 'website', label: 'website', state: 'crit', value: null },
       { id: 'response', label: 'response', state: 'unknown', value: null },
@@ -44,10 +45,15 @@ const emails = {
   'service-down': serviceDown({ id: 'inc-2', startedAt: ago(0), endedAt: null, checks: ['syncthing'], summary: 'syncthing crit' },
     snap({}, [{ id: 'syncthing', label: 'syncthing', state: 'crit', value: 'inactive' }]), { number: 15 }),
   'disk-full': diskFull({ id: 'inc-3', startedAt: ago(0), endedAt: null, checks: ['disk'], summary: 'disk crit' },
-    snap({ disk: { pct: 95, usedGb: 3.4, totalGb: 3.7 }, history: history((i) => ({ disk: Math.round(43 + (52 * i) / 59) })) },
+    snap({ disk: { pct: 95, usedGb: 3.4, totalGb: 3.7 }, history: history((i) => ({ disk: i < N - 60 ? 43 : Math.round(43 + (52 * (i - N + 60)) / 59) })) },
       [{ id: 'disk', label: 'disk', state: 'crit', value: 95 }]), { number: 16 }),
   'recovered': recovered({ id: 'inc-1', startedAt: ago(4.2), endedAt: ago(0), checks: ['reachable', 'website'], summary: 'reachable, website crit' },
     snap({ http: { status: 200, ms: 14 } }, []), { number: 14 }),
+  'recovered-disk': recovered({ id: 'inc-3', startedAt: ago(9), endedAt: ago(0), checks: ['disk'], summary: 'disk crit' },
+    snap({ disk: { pct: 41, usedGb: 1.5, totalGb: 3.7 }, uptime: { pct: 100, since: ago(25) } },
+      [{ id: 'disk', label: 'disk', state: 'ok', value: 41 }, { id: 'response', label: 'response', state: 'warn', value: 870 }]), { number: 16 }),
+  'recovered-service': recovered({ id: 'inc-2', startedAt: ago(0.7), endedAt: ago(0), checks: ['syncthing'], summary: 'syncthing crit' },
+    snap({}, []), { number: 15 }),
 };
 
 for (const [name, e] of Object.entries(emails)) {

@@ -5,7 +5,7 @@ import { duration } from './incidents.js';
 import { THRESHOLDS } from './rules.js';
 
 export const BRAND = 'hostco';
-export const DASHBOARD_URL = 'http://localhost:5173';
+export const DASHBOARD_URL = 'https://ultahost.berkerz.dev';
 const SITE = 'kiln-and-crumb'; // the customer's website, as the mockup names it
 
 /** What a stopped service means and how to start it again, by check id. */
@@ -19,7 +19,7 @@ const SERVICES = /** @type {Record<string, { unit: string, impact: string }>} */
  * @typedef {import('./rules.js').Check} Check
  * @typedef {{ host: string, reachable?: boolean, http?: { status: number|null, ms: number|null },
  *   disk?: { pct: number|null, usedGb: number|null, totalGb: number|null }, checks: Check[],
- *   uptime?: { pct24h: number|null }, history: { t: number, reachable: boolean, disk: number|null }[] }} Snapshot
+ *   uptime?: { pct: number|null, since?: string }, history: { t: number, reachable: boolean, disk: number|null }[] }} Snapshot
  * @typedef {{ number: number }} Opts   number: the incident's running number, shown as "incident #N"
  * @typedef {{ subject: string, html: string, text: string }} Email
  */
@@ -103,9 +103,9 @@ export function diskFull(incident, snap, opts) {
   const total = snap.disk?.totalGb ?? 0;
   // Free as df counts it (used / (used + avail) = pct), so root's reserved blocks don't count as free.
   const freeMb = pct > 0 ? Math.round(used * 1024 * (100 / pct - 1)) : 0;
-  // Growth over the history window: from its lowest reading to now.
+  // Growth over the history window (the last hour): from its latest lowest reading, where the climb started, to now.
   const seen = snap.history.filter((h) => h.disk !== null);
-  const low = seen.reduce((a, h) => ((h.disk ?? 0) < (a.disk ?? 0) ? h : a), seen[0] ?? { t: 0, disk: pct });
+  const low = seen.reduce((a, h) => ((h.disk ?? 0) <= (a.disk ?? 0) ? h : a), seen[0] ?? { t: 0, disk: pct });
   const grew = Math.round(pct - (low.disk ?? pct));
   const mins = Math.max(1, Math.round(((seen.at(-1)?.t ?? low.t) - low.t) / 60000));
   const eta = grew > 0 ? Math.max(1, Math.ceil((100 - pct) / (grew / mins))) : null;
@@ -148,22 +148,63 @@ export function recovered(incident, snap, opts) {
   const rows = ids.map((id) => snap.checks.find((c) => c.id === id))
     .filter((c) => c !== undefined)
     .map((c) => row(c.state, c.label, show(c, snap)));
-  const uptime = snap.uptime?.pct24h ?? null;
-  return {
-    subject: `[${snap.host}] ✓ back up after ${took}`,
-    html: frame(snap.host, `incident #${opts.number} closed`, 'ok', '✓ BACK UP', `${esc(snap.host)} is responding again.`,
-      `Down from ${esc(from)} to ${esc(to)} · <span style="color:#eceff4;">${esc(took)}</span>. All checks pass.`,
-      table(rows) +
-      `<tr><td style="padding:4px 24px 20px;font-size:13px;color:#8892a6;line-height:1.7;">uptime 24h: <span style="color:#eceff4;">${esc(uptime ?? '–')}%</span> · this incident is in your dashboard's log.</td></tr>`),
-    text: `✓ BACK UP: ${snap.host} is responding again
+  const uptime = snap.uptime?.pct ?? null;
+  const window = uptimeWindow(snap);
 
-Down from ${from} to ${to} (${took}).
-All checks pass.
+  // What recovered, in the words that fit it: the server or site, the disk, or a service.
+  const responding = incident.checks.some((id) => id === 'reachable' || id === 'website');
+  /** @type {{ short: string, lead: string }[]} */
+  const parts = [];
+  if (responding) parts.push({ short: 'back up', lead: `${snap.host} is responding again` });
+  for (const id of incident.checks) {
+    if (id === 'reachable' || id === 'website') continue;
+    if (id === 'disk') {
+      const pct = snap.disk?.pct;
+      const back = pct === null || pct === undefined ? 'disk check cleared' : `disk back to ${pct}%`;
+      parts.push({ short: back, lead: back });
+    } else {
+      const label = snap.checks.find((c) => c.id === id)?.label ?? id;
+      parts.push({ short: `${label} running again`, lead: `${label} is running again` });
+    }
+  }
+  if (parts.length === 0) parts.push({ short: 'recovered', lead: `${snap.host} recovered` });
+  const lead = `${parts.map((p) => p.lead).join(', ')}.`;
+  const Lead = responding ? lead : cap(lead); // the host name stays lowercase
+  const subject = parts.length === 1 ? parts[0].short : 'recovered';
+  const title = responding ? '✓ BACK UP' : '✓ RECOVERED';
+  const span = `${responding ? 'Down' : 'Failing'} from ${from} to ${to}`;
+  const still = snap.checks.filter((c) => c.state === 'warn' || c.state === 'crit');
+  const status = still.length === 0 ? 'All checks pass.'
+    : `${cap(still.map((c) => `${c.label} still ${c.state === 'warn' ? 'warning' : 'failing'}`).join(', '))}.`;
+  return {
+    subject: `[${snap.host}] ✓ ${subject} after ${took}`,
+    html: frame(snap.host, `incident #${opts.number} closed`, 'ok', title, esc(Lead),
+      `${esc(span)} · <span style="color:#eceff4;">${esc(took)}</span>. ${esc(status)}`,
+      table(rows) +
+      `<tr><td style="padding:4px 24px 20px;font-size:13px;color:#8892a6;line-height:1.7;">${esc(window)}: <span style="color:#eceff4;">${esc(uptime ?? '–')}%</span> · this incident is in your dashboard's log.</td></tr>`),
+    text: `${title}: ${lead}
+
+${span} (${took}).
+${status}
 
 ${textRows(rows)}
 
-Uptime 24h: ${uptime ?? '–'}%`,
+${cap(window)}: ${uptime ?? '–'}%
+
+Dashboard: ${DASHBOARD_URL}`,
   };
+}
+
+/**
+ * What the uptime figure covers: "uptime 1h", or "uptime since 18:02" when the checker has held
+ * samples for less than an hour (it keeps them in memory, so a restart starts over).
+ * @param {Snapshot} snap
+ */
+function uptimeWindow(snap) {
+  const since = Date.parse(snap.uptime?.since ?? '');
+  const now = snap.history.at(-1)?.t ?? Date.now();
+  if (Number.isNaN(since) || now - since >= 59 * 60_000) return 'uptime 1h';
+  return `uptime since ${clock(new Date(since).toISOString())}`;
 }
 
 // ---- pieces shared by the templates ----
@@ -206,6 +247,11 @@ function failedProbes(snap) {
   let n = 0;
   for (let i = snap.history.length - 1; i >= 0 && !snap.history[i].reachable; i--) n++;
   return n;
+}
+
+/** First letter upper case. @param {string} s */
+function cap(s) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 /** "18:52" in Istanbul time. @param {string} iso */
