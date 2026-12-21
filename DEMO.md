@@ -9,7 +9,7 @@ About eight minutes. Open https://ultahost.berkerz.dev (login `ultahost` / `pass
 5. **A service dies, the server doesn't.** `./chaos.sh syncthing-stop`. The website stays green and only syncthing goes red, so the email names the service and gives the fix command. Then `./chaos.sh syncthing-start`.
 6. **Reboot from the dashboard.** `[ reboot ]`, then confirm. The VM really reboots, and if it's back within a tick no incident opens, because a blip isn't an outage.
 7. **Recipients.** Add an address in the ALERTS pane and save. The next incident emails it too, one message per recipient.
-8. **Docs and code.** https://ultahost.berkerz.dev/docs/, then `checker/src/incidents.js` and the tests (`cd checker && npm test`).
+8. **Docs and code.** The customer docs at https://ultahost.berkerz.dev/docs/ (what a hostco customer reads), then `checker/src/incidents.js` and the tests (`cd checker && npm test`).
 
 ## Gaps to name
 

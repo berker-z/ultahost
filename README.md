@@ -13,7 +13,7 @@ username: ultahost
 password: password
 ```
 
-It is a demo credential. The docs at `/docs` are public.
+It is a demo credential. The customer docs at `/docs` are public.
 
 ## How it fits together
 

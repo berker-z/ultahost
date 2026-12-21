@@ -3,89 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ultahost docs · overview</title>
+<title>hostco docs · overview</title>
 <link rel="stylesheet" href="/docs/docs.css">
 </head>
 <body>
 <nav>
-  <div class="brand">◆ ultahost docs</div>
-  <div class="sub">customer-health monitor · PoC</div>
+  <div class="brand">◆ hostco docs</div>
+  <div class="sub">server health monitoring</div>
   <a href="/docs/index.html" aria-current="page">overview</a>
-  <a href="/docs/dashboard.html">dashboard</a>
-  <a href="/docs/checks.html">checks</a>
-  <a href="/docs/incidents.html">incidents and alerts</a>
-  <a href="/docs/api.html">api</a>
-  <a href="/docs/running.html">running it</a>
+  <a href="/docs/getting-started.html">getting started</a>
+  <a href="/docs/checks.html">checks and thresholds</a>
+  <a href="/docs/incidents.html">alerts and incidents</a>
+  <a href="/docs/dashboard.html">the dashboard</a>
+  <a href="/docs/drills.html">alert drills</a>
   <a href="/docs/limits.html">limits</a>
+  <a href="/docs/faq.html">faq</a>
+  <a href="/docs/support.html">contact support</a>
   <div class="back"><a href="/">← dashboard</a></div>
 </nav>
 <main><div class="page">
 
-<h1>ultahost</h1>
-<p class="lede">A health monitor for a hosting customer's server, built as a live interview proof of concept.</p>
+<h1>Server health monitoring</h1>
+<p class="lede">We watch your hostco server around the clock and email you when it breaks, before your own users have to tell you.</p>
 
-<h2 id="why">Why</h2>
-<p>A hosting customer with one VPS usually isn't watching it. When it falls over, they find out from their own users: a support mail, an angry message, an order that never arrived. ultahost tries to turn that around. We notice first, email the customer with what broke and what they can do about it, and email again when it's back.</p>
-<p>The number that matters is the share of critical incidents the customer hears about from us before anyone else tells them. Everything here is built for that one slice: the VM breaks, the checker sees it, one email goes out, the dashboard shows it, it recovers, one "back up" email goes out.</p>
+<h2 id="what">What you get</h2>
+<p>If your server stops answering, its website goes down, its disk fills up or a service you rely on stops, you get one email saying what broke and what you can do about it. When it's fixed, you get one more saying it's back. Nothing in between, and nothing for small things that sort themselves out.</p>
+<p>The dashboard shows the same picture live: whether your server is up, how each check is doing, uptime over the last day, week and month, and every incident so far. You can also reboot the server from there, and run an alert drill to see for yourself that the emails reach you.</p>
 
-<h2 id="model">Mental model</h2>
-<p>There are four parts. The <strong>customer VM</strong> is a real Debian 13 guest under qemu/KVM on <code>wired</code>, a NixOS server at home. It runs nginx with a small website and Syncthing as a second service. The <strong>checker</strong> is a Node service on the same host. Every 10 seconds it probes the VM from outside (does sshd answer, does the website answer and how fast) and reads disk, memory, CPU and Syncthing from inside over ssh. Rules turn those readings into <code>ok</code>, <code>warn</code>, <code>crit</code> or <code>unknown</code> per check. When something stays critical, the checker opens an incident and <strong>alerts</strong> by email through Gmail SMTP, once on open and once on close. The <strong>dashboard</strong> is a React page that holds a websocket to the checker and redraws on every tick. In production it sits behind a Cloudflare Worker, which does the login and adds the checker's token on the way through. The Worker reaches the checker, and the public reaches the customer's website, through one named Cloudflare tunnel that runs on <code>wired</code>.</p>
-<p>The checker does not run on the customer's VM. It sits next to it, on the host, which is where a hosting provider would put it: it keeps working when the guest is dead, and it can reset the guest through QEMU when ssh can't.</p>
+<h2 id="how">How monitoring works</h2>
+<p>Every 10 seconds we check your server in two ways.</p>
+<p>From <strong>outside</strong>, we do what a visitor would do. We see whether the server answers at all, whether your website answers on port 80, and how long the answer takes. These checks keep working when the server is completely dead, which is when you need them most.</p>
+<p>From <strong>inside</strong>, we read disk, memory and CPU use, and whether Syncthing, the file sync service on your server, is running and healthy. When the server can't be reached, these readings are marked unknown and the dashboard shows the last value we saw, so a dead server never looks like one with an empty disk.</p>
+<p>Each reading gets a state: <span class="ok">ok</span>, warn, <span class="crit">crit</span> or unknown. Warnings show on the dashboard and stop there. When something stays critical, we open an incident and email you. <a href="/docs/checks.html">Checks and thresholds</a> lists every check, and <a href="/docs/incidents.html">alerts and incidents</a> explains when an email goes out.</p>
 
-<pre class="mermaid">flowchart TB
-  browser([browser]) -->|"ultahost.berkerz.dev"| worker["Cloudflare Worker<br/>login, adds token"]
-  worker -->|"/api, /ws"| api["ultahost-api.berkerz.dev"]
-  visitors([visitors]) --> site["customer.berkerz.dev"]
-  api --> tunnel[["named Cloudflare tunnel"]]
-  site --> tunnel
-  tunnel --> cfd
-  subgraph wired["wired · NixOS"]
-    cfd["cloudflared"] -->|":8787"| checker["ultahost-checker<br/>node :8787"]
-    checker --> data[("events.jsonl<br/>incidents.jsonl")]
-    subgraph vps["customer-vps · qemu/KVM"]
-      direction LR
-      sshd["sshd :22"]
-      nginx["nginx :80"]
-      sync["syncthing :8384"]
-    end
-    checker -->|"probe"| sshd
-    checker -->|"probe"| nginx
-    checker -.->|"ssh"| sync
-    cfd -->|":8080"| nginx
-  end
-  checker -->|"Gmail SMTP"| mail([alert recipients])
-</pre>
-<p>The browser talks only to the Worker at <code>ultahost.berkerz.dev</code>. It handles the login and session cookie, and forwards <code>/api/*</code> and <code>/ws</code> to <code>ultahost-api.berkerz.dev</code> with <code>X-Checker-Token</code> added. That host and the customer's site, <code>customer.berkerz.dev</code>, both come in through the same named tunnel, whose end is <code>ultahost-cloudflared</code> on <code>wired</code>: it hands the API to the checker on <code>:8787</code> and the site to <code>:8080</code>.</p>
-<p>The checker is <code>ultahost-checker</code>, a systemd user unit. Every 10 seconds it probes the VM from outside (the ssh greeting on <code>wired:2222</code>, an HTTP GET on <code>wired:8080</code>) and collects from inside over ssh: <code>df</code>, <code>/proc/meminfo</code>, <code>/proc/stat</code>, <code>nproc</code>, <code>systemctl</code> and Syncthing's health endpoint. It writes <code>~/ultahost/data/events.jsonl</code> and <code>incidents.jsonl</code>, and emails the alert recipients through Gmail SMTP.</p>
-<p>The VM is <code>customer-vps</code>: Debian 13, 2 vCPU, 1 GB RAM, a 4 GB disk. Its <code>:22</code> is forwarded from <code>wired:2222</code> and <code>:80</code> from <code>wired:8080</code>. Syncthing listens on <code>127.0.0.1:8384</code> and is only read over ssh.</p>
-
-<h2 id="pages">The rest of these docs</h2>
+<h2 id="next">Where to go next</h2>
 <ul>
-  <li><a href="/docs/dashboard.html">Dashboard</a>: every pane, what the states mean, logs, reboot, recipients, login.</li>
-  <li><a href="/docs/checks.html">Checks</a>: what is measured, where from, and the thresholds.</li>
-  <li><a href="/docs/incidents.html">Incidents and alerts</a>: when incidents open and close, flapping, the five emails, what gets logged.</li>
-  <li><a href="/docs/api.html">API</a>: the checker's HTTP endpoints and websocket, and the Worker in front of them.</li>
-  <li><a href="/docs/running.html">Running it</a>: the VM scripts, chaos switches, deploy, systemd units, dev server.</li>
-  <li><a href="/docs/limits.html">Limits</a>: what this PoC doesn't do, or does badly.</li>
+  <li><a href="/docs/getting-started.html">Getting started</a>: log in, add who gets alerts, run your first drill.</li>
+  <li><a href="/docs/dashboard.html">The dashboard</a>: what each part of the page shows.</li>
+  <li><a href="/docs/faq.html">FAQ</a>: the questions people ask in their first week.</li>
 </ul>
 
 </div></main>
 <script src="/docs/nav.js"></script>
-<script type="module">
-import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
-mermaid.initialize({
-  startOnLoad: true,
-  theme: 'base',
-  flowchart: { useMaxWidth: false },
-  themeVariables: {
-    background: '#2e3440', mainBkg: '#3b4252', primaryColor: '#3b4252',
-    primaryBorderColor: '#81a1c1', nodeBorder: '#81a1c1',
-    primaryTextColor: '#d8dee9', textColor: '#d8dee9', nodeTextColor: '#d8dee9',
-    lineColor: '#616e88', edgeLabelBackground: '#2e3440',
-    clusterBkg: '#2e3440', clusterBorder: '#88c0d0', titleColor: '#88c0d0',
-    fontFamily: 'JetBrains Mono, monospace', fontSize: '13px',
-  },
-});
-</script>
 </body>
 </html>

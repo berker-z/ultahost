@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hostco docs · alert drills</title>
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<nav>
+  <div class="brand">◆ hostco docs</div>
+  <div class="sub">server health monitoring</div>
+  <a href="/docs/index.html">overview</a>
+  <a href="/docs/getting-started.html">getting started</a>
+  <a href="/docs/checks.html">checks and thresholds</a>
+  <a href="/docs/incidents.html">alerts and incidents</a>
+  <a href="/docs/dashboard.html">the dashboard</a>
+  <a href="/docs/drills.html" aria-current="page">alert drills</a>
+  <a href="/docs/limits.html">limits</a>
+  <a href="/docs/faq.html">faq</a>
+  <a href="/docs/support.html">contact support</a>
+  <div class="back"><a href="/">← dashboard</a></div>
+</nav>
+<main><div class="page">
+
+<h1>Alert drills</h1>
+<p class="lede">Break your server on purpose to see that alerts reach you. Every drill undoes itself after one minute.</p>
+
+<h2 id="how">How a drill runs</h2>
+<p>Open <strong>lab</strong> in the dashboard's left pane. Each row starts one drill. While it runs, the row shows when it will undo itself and an <code>[ undo ]</code> button to end it early. <code>[ reset all ]</code> ends every drill at once. Starting a drill that's already running restarts its minute.</p>
+<p>Drills do real things to your real server, and the incidents and emails they cause are real too. That's the point: you see exactly what you'd see during an outage. Run them when a minute of downtime won't hurt anyone.</p>
+
+<h2 id="list">The drills</h2>
+<table class="wide">
+  <tr><th>drill</th><th>what it does</th><th>what you should see</th></tr>
+  <tr><td><code>disk-fill</code></td><td>fills the disk to 95% with a temporary file</td><td><code>disk</code> goes critical, a disk full email, then a recovered email</td></tr>
+  <tr><td><code>nginx-stop</code></td><td>stops your web server</td><td><code>website</code> goes critical, a service down email, then a recovered email</td></tr>
+  <tr><td><code>syncthing-stop</code></td><td>stops Syncthing</td><td><code>syncthing</code> goes critical, a service down email, then a recovered email</td></tr>
+  <tr><td><code>net-off</code></td><td>unplugs the server's network</td><td><code>reachable</code> and <code>website</code> go critical, a server down email, then a back up email</td></tr>
+  <tr><td><code>cpu-burn</code></td><td>keeps every CPU core busy</td><td>the CPU graph climbs; no warning and no email</td></tr>
+</table>
+
+<h2 id="cpu">Why cpu-burn doesn't warn</h2>
+<p>The CPU check warns only after 5 minutes at 90% or more, and a drill lasts one minute. So <code>cpu-burn</code> shows on the trends graph but the check stays green. Start it again before the minute is up if you want to hold it longer.</p>
+
+</div></main>
+<script src="/docs/nav.js"></script>
+</body>
+</html>

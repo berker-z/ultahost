@@ -3,87 +3,52 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ultahost docs · incidents and alerts</title>
+<title>hostco docs · alerts and incidents</title>
 <link rel="stylesheet" href="/docs/docs.css">
 </head>
 <body>
 <nav>
-  <div class="brand">◆ ultahost docs</div>
-  <div class="sub">customer-health monitor · PoC</div>
+  <div class="brand">◆ hostco docs</div>
+  <div class="sub">server health monitoring</div>
   <a href="/docs/index.html">overview</a>
-  <a href="/docs/dashboard.html">dashboard</a>
-  <a href="/docs/checks.html">checks</a>
-  <a href="/docs/incidents.html" aria-current="page">incidents and alerts</a>
-  <a href="/docs/api.html">api</a>
-  <a href="/docs/running.html">running it</a>
+  <a href="/docs/getting-started.html">getting started</a>
+  <a href="/docs/checks.html">checks and thresholds</a>
+  <a href="/docs/incidents.html" aria-current="page">alerts and incidents</a>
+  <a href="/docs/dashboard.html">the dashboard</a>
+  <a href="/docs/drills.html">alert drills</a>
   <a href="/docs/limits.html">limits</a>
+  <a href="/docs/faq.html">faq</a>
+  <a href="/docs/support.html">contact support</a>
   <div class="back"><a href="/">← dashboard</a></div>
 </nav>
 <main><div class="page">
 
-<h1>Incidents and alerts</h1>
-<p class="lede">An incident is a stretch of time in which something was critical. The customer gets one email when it opens and one when it closes, and nothing in between. A server that keeps falling over and coming back gets one "unstable" incident instead of a pair of emails per fall.</p>
+<h1>Alerts and incidents</h1>
+<p class="lede">One email when it breaks, one when it's fixed. Nothing in between.</p>
 
-<h2 id="rules">Open and close</h2>
-<p>The logic is in <code>checker/src/incidents.js</code>, a pure function the server calls once per tick with that tick's checks. There is at most one open incident at a time.</p>
-<ul>
-  <li><strong>Open</strong> when no incident is open and some check has been <span class="crit">crit</span> for 2 ticks in a row (20 seconds). <code>reachable</code> is the exception: it already needed 2 failed probes to turn crit, so it opens an incident on its first crit tick.</li>
-  <li><strong>Grow</strong> while open: a check that goes crit later is added to the open incident and its summary. No new email.</li>
-  <li><strong>Close</strong> when no check has been crit for 2 ticks in a row.</li>
-</ul>
-<p>Warnings never open an incident. A single bad tick (a slow request, one lost probe, one bad <code>df</code>) opens nothing either, which is what the two-tick rule is for. The cost is that the fastest an email can go out is about 20 seconds after the failure, and the "back up" email comes about 20 seconds after recovery.</p>
-<p>The incident's summary is the list of check ids that were crit, like <code>reachable, website crit</code>. When the VM dies, <code>website</code> fails on the same tick as <code>reachable</code>, so a real outage usually carries both.</p>
-<p>When the checker restarts it reloads <code>incidents.jsonl</code> and picks up an incident that was still open. The streak counters start from zero, so if everything is fine by then, it closes after two ticks and the "back up" email goes out.</p>
+<h2 id="incident">What an incident is</h2>
+<p>An incident is a stretch of time in which something on your server was critical. It opens when a check has been critical for 2 checks in a row, which is 20 seconds. <code>reachable</code> already needs 2 failed checks to turn critical, so a dead server opens an incident as soon as it does.</p>
+<p>It closes when nothing has been critical for 2 checks in a row. A single bad reading, like one slow answer or one lost check, opens nothing. That costs about 20 seconds at each end, and saves you from emails about blips.</p>
+<p>There is one open incident at a time. If something else breaks while it's open, that check joins the open incident and its summary. You don't get a second email for it.</p>
 
-<h2 id="flapping">Flapping</h2>
-<p>A server that dies and comes back every minute would otherwise send two emails a minute. So the checker counts incidents: when a third one opens within 15 minutes of the first, it opens as a flapping incident instead, with a summary like <code>flapping: down 3 times in 15 min (reachable, website)</code> and one "unstable" email. That incident stays open through every further fall and recovery, with no more email, and closes only after 10 minutes of clean ticks. Then one "stable again" email goes out.</p>
-<p>The first two incidents before it are ordinary ones and send their usual pairs, so an hour of flapping costs the customer six emails in all. The thresholds (3 incidents, 15 minutes, 10 minutes clean) are constants in <code>incidents.js</code>.</p>
-
-<h2 id="emails">One email per transition</h2>
-<p>When an incident opens or closes, the checker renders one email and sends a separate copy to each recipient, so nobody sees the other addresses. One failing address doesn't stop the others. Mail goes out through Gmail SMTP (<code>smtp.gmail.com:465</code>) using an app password from <code>~/ultahost/secrets/mail.env</code> on <code>wired</code>.</p>
-<p>Each transition also writes an <code>alert</code> event. It starts as <code>email due: ...</code>; the checker holds it back until the send finishes, then logs it as <code>email sent: ...</code> if at least one recipient got it, or leaves it as <code>email due: ...</code> if none did. Each failed address gets its own <code>system</code> warn event with the SMTP error, with the password masked. If <code>mail.env</code> is missing, the checker still runs, alerts stay "email due", and nothing is sent.</p>
-
-<h2 id="templates">The five templates</h2>
-<p><code>checker/src/templates.js</code> picks one template per email. They are plain template literals with inline styles and tables, since that is all Gmail and Outlook render reliably, plus a plain-text version. Times are shown in Istanbul time.</p>
+<h2 id="emails">The emails</h2>
+<p>Each incident sends one email when it opens and one when it closes. Which one you get depends on what broke:</p>
 <table class="wide">
-  <thead><tr><th>template</th><th>used when</th><th>subject</th></tr></thead>
-  <tbody>
-    <tr><td>server down</td><td>the incident includes <code>reachable</code></td><td><code>[customer-vps] ▲ DOWN · not responding since 18:52</code></td></tr>
-    <tr><td>service down</td><td>server up, something else crit (Syncthing, the website)</td><td><code>[customer-vps] ▲ syncthing stopped · server is up</code></td></tr>
-    <tr><td>disk full</td><td>disk is crit</td><td><code>[customer-vps] ▲ disk 95% full · ~12 min until full</code></td></tr>
-    <tr><td>unstable</td><td>a flapping incident opened</td><td><code>[customer-vps] ▲ UNSTABLE · down 3 times in 15 min</code></td></tr>
-    <tr><td>recovered</td><td>the incident closed</td><td><code>[customer-vps] ✓ back up after 3m 05s</code></td></tr>
-  </tbody>
+  <tr><th>email</th><th>sent when</th><th>example subject</th></tr>
+  <tr><td>server down</td><td>your server stopped answering</td><td><code>[customer-vps] ▲ DOWN · not responding since 18:52</code></td></tr>
+  <tr><td>service down</td><td>the server is up, but the website or Syncthing isn't</td><td><code>[customer-vps] ▲ syncthing stopped · server is up</code></td></tr>
+  <tr><td>disk full</td><td>disk use reached 90%</td><td><code>[customer-vps] ▲ disk 95% full · ~12 min until full</code></td></tr>
+  <tr><td>unstable</td><td>the server keeps going down and coming back</td><td><code>[customer-vps] ▲ UNSTABLE · down 3 times in 15 min</code></td></tr>
+  <tr><td>recovered</td><td>the incident closed</td><td><code>[customer-vps] ✓ back up after 3m 05s</code></td></tr>
 </table>
-<p>The order matters: a closed incident always gets "recovered", then reachability wins over disk, and disk over any other service. The down email lists the failed checks and the last seen disk, memory and CPU. The service email names the systemd unit and the command to start it again. The disk email shows used and free space, how fast it grew since its latest low point in the last hour, and when it fills at that rate.</p>
-<p>The recovered email says what came back. A server or website incident gets "customer-vps is responding again" and "Down from ... to ...". A disk incident gets "disk back to 41%", a stopped service "syncthing is running again", both under "✓ RECOVERED" with "Failing from ... to ...". The subject follows: <code>✓ back up after 3m 05s</code>, <code>✓ disk back to 41% after 9m 00s</code>, <code>✓ syncthing running again after 42s</code>. It says "All checks pass." only when they do; otherwise it names what is still warning. The uptime line says what it covers: "uptime 1h", or "uptime since HH:MM" when the checker restarted less than an hour ago.</p>
-<p>The unstable email lists the checks involved, says it won't email again until the server has been stable for 10 minutes, and suggests <code>journalctl -b -p err</code> and a look at memory. When a flapping incident closes, the recovered email says "stable again after 24m 12s".</p>
-<p>To look at all five without sending anything, run <code>npm run preview</code> in <code>checker/</code>. It renders them with sample data into <code>checker/preview/*.html</code>, with the recovered email four ways (server, disk, Syncthing, flapping). Every email links to the dashboard at <code>https://ultahost.berkerz.dev</code>. The design came from <code>mockup/email.html</code>.</p>
+<p>If more than one thing broke, a dead server wins over a full disk, and a full disk wins over a stopped service. Each email says what we saw and what you can do: the down email suggests a reboot from the dashboard, the service email names the service and the command to start it again, and the disk email shows how fast the disk is filling and when it will be full at that rate. The recovered email says what came back and whether everything else is passing. Times in emails are Istanbul time.</p>
 
-<h2 id="recipients">Recipients</h2>
-<p>The list lives in <code>~/ultahost/data/recipients.json</code> on <code>wired</code>. On first start, when the file doesn't exist, it is seeded from <code>ALERT_TO</code> in <code>mail.env</code> (a comma list), or the sending Gmail address if that isn't set. After that the dashboard's Alerts pane edits it through <code>PUT /api/recipients</code>: at most 10 addresses, checked against a deliberately simple pattern, trimmed, lowercased and de-duplicated. A change takes effect on the next email and logs an <code>info</code> system event.</p>
+<h2 id="unstable">Unstable servers</h2>
+<p>A server that falls over every few minutes would otherwise send two emails every few minutes. So when a third incident opens within 15 minutes, it opens as an <strong>unstable</strong> incident instead, and you get one "unstable" email. That incident stays open through every further fall and recovery, without more email, and closes only after 10 minutes in which nothing was critical. Then one "stable again" email goes out.</p>
+<p>The two incidents before it are ordinary ones and send their usual pair each, so a server that flaps for an hour costs you six emails in all.</p>
 
-<h2 id="events">Events and where they go</h2>
-<p>Everything the checker notices becomes an event: <code>{ id, t, level, kind, source, message }</code>. Levels are <code>info</code>, <code>ok</code>, <code>warn</code> and <code>crit</code>. The kinds:</p>
-<table>
-  <thead><tr><th>kind</th><th>when</th><th>example message</th></tr></thead>
-  <tbody>
-    <tr><td><code>state</code></td><td>a check changed state since the last tick</td><td><code>disk ok → crit (95%)</code></td></tr>
-    <tr><td><code>incident-open</code></td><td>an incident opened</td><td><code>incident opened: disk crit</code></td></tr>
-    <tr><td><code>incident-close</code></td><td>it closed</td><td><code>incident closed after 40s: syncthing crit</code></td></tr>
-    <tr><td><code>alert</code></td><td>an email was due for a transition</td><td><code>email sent: resolved after 40s: syncthing crit</code></td></tr>
-    <tr><td><code>action</code></td><td>a reboot was requested, or the server came back after one</td><td><code>back up after reboot, 14s</code></td></tr>
-    <tr><td><code>system</code></td><td>checker start, recipient change, failed email</td><td><code>checker started: 412 events, 3 incidents loaded</code></td></tr>
-  </tbody>
-</table>
-<p>No state event is written on the first tick after a start, since there is nothing to compare with. Each event goes to four places at once:</p>
-<ul>
-  <li><code>~/ultahost/data/events.jsonl</code> on <code>wired</code>, one JSON object per line, appended forever. A crash loses at most the last line.</li>
-  <li>The checker's memory, last 500, which is what <code>/api/events</code> serves and what the snapshot's 50 come from.</li>
-  <li>The systemd journal, as <code>event &lt;level&gt; &lt;kind&gt; &lt;source&gt;: &lt;message&gt;</code>. Read it with <code>journalctl --user -u ultahost-checker</code> on <code>wired</code>. Failed ticks and failed alerts are logged there too.</li>
-  <li>Every open websocket, as <code>{"type":"event","event":{...}}</code>.</li>
-</ul>
-<p>Incidents go to <code>~/ultahost/data/incidents.jsonl</code>: one line when an incident opens and another when it closes, with the same id. On load, the last line per id wins. Each incident's number in the emails ("incident #14") is its position in that file.</p>
+<h2 id="logs">Where to see what happened</h2>
+<p>Every state change, incident, email and reboot is an event in the dashboard's <strong>logs</strong> view. An alert shows as <code>email sent</code> once at least one recipient got it, or <code>email due</code> if none did. If you see <code>email due</code>, check your recipient list, or <a href="/docs/support.html">contact support</a>.</p>
 
 </div></main>
 <script src="/docs/nav.js"></script>

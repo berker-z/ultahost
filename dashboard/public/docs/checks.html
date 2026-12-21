@@ -3,56 +3,56 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ultahost docs · checks</title>
+<title>hostco docs · checks and thresholds</title>
 <link rel="stylesheet" href="/docs/docs.css">
 </head>
 <body>
 <nav>
-  <div class="brand">◆ ultahost docs</div>
-  <div class="sub">customer-health monitor · PoC</div>
+  <div class="brand">◆ hostco docs</div>
+  <div class="sub">server health monitoring</div>
   <a href="/docs/index.html">overview</a>
-  <a href="/docs/dashboard.html">dashboard</a>
-  <a href="/docs/checks.html" aria-current="page">checks</a>
-  <a href="/docs/incidents.html">incidents and alerts</a>
-  <a href="/docs/api.html">api</a>
-  <a href="/docs/running.html">running it</a>
+  <a href="/docs/getting-started.html">getting started</a>
+  <a href="/docs/checks.html" aria-current="page">checks and thresholds</a>
+  <a href="/docs/incidents.html">alerts and incidents</a>
+  <a href="/docs/dashboard.html">the dashboard</a>
+  <a href="/docs/drills.html">alert drills</a>
   <a href="/docs/limits.html">limits</a>
+  <a href="/docs/faq.html">faq</a>
+  <a href="/docs/support.html">contact support</a>
   <div class="back"><a href="/">← dashboard</a></div>
 </nav>
 <main><div class="page">
 
-<h1>Checks</h1>
-<p class="lede">Seven checks, measured every 10 seconds from <code>wired</code>, the host the VM runs on. Thresholds live in one object, <code>THRESHOLDS</code> in <code>checker/src/rules.js</code>.</p>
-
-<h2 id="tick">One tick</h2>
-<p>Every 10 seconds the checker runs two things in parallel. The <strong>probe</strong> (<code>probe.js</code>) looks at the VM from outside, the way a visitor would. The <strong>collector</strong> (<code>collect.js</code>) runs one ssh command inside the VM and parses what it prints. <code>rules.js</code> turns the combined sample into check states, and <code>incidents.js</code> turns state changes into events and incidents. A slow tick never overlaps the next one: if the previous tick is still running, the new one is skipped.</p>
-<p>Both outside requests time out after 3 seconds. The ssh command gets 7 seconds in total and includes a deliberate 1-second sleep for the CPU reading. ssh keeps one shared connection open between ticks (<code>ControlMaster</code>, <code>ControlPersist=60</code>) so most ticks skip the handshake, and drops a dead one after about 6 seconds so the next tick reconnects cleanly.</p>
+<h1>Checks and thresholds</h1>
+<p class="lede">Seven checks, every 10 seconds. Three look at your server from outside, four read it from inside.</p>
 
 <h2 id="table">The checks</h2>
 <table class="wide">
-  <thead><tr><th>check</th><th>from</th><th>how</th><th>states</th></tr></thead>
-  <tbody>
-    <tr><td><code>reachable</code></td><td>outside</td><td>Connect to <code>localhost:2222</code> (the guest's sshd) and wait for a greeting that starts with <code>SSH-</code>.</td><td><span class="warn">warn</span> on 1 failure, <span class="crit">crit</span> from 2 in a row</td></tr>
-    <tr><td><code>website</code></td><td>outside</td><td><code>GET http://localhost:8080/</code> (the guest's nginx on :80).</td><td><span class="ok">ok</span> if the status is below 400, otherwise <span class="crit">crit</span>, including no answer</td></tr>
-    <tr><td><code>response</code></td><td>outside</td><td>Time of that same request, body included.</td><td><span class="warn">warn</span> over 800 ms, <span class="unknown">unknown</span> with no answer</td></tr>
-    <tr><td><code>disk</code></td><td>inside</td><td><code>df -P /</code>, used ÷ (used + available), the way df's Use% counts it.</td><td><span class="warn">warn</span> at 80%, <span class="crit">crit</span> at 90%</td></tr>
-    <tr><td><code>mem</code></td><td>inside</td><td><code>/proc/meminfo</code>: (MemTotal − MemAvailable) ÷ MemTotal.</td><td><span class="warn">warn</span> at 85%, never crit</td></tr>
-    <tr><td><code>cpu</code></td><td>inside</td><td>Two reads of the first line of <code>/proc/stat</code>, 1 second apart; busy share of the difference.</td><td><span class="warn">warn</span> when at 90% or more on every tick for 5 minutes, never crit</td></tr>
-    <tr><td><code>syncthing</code></td><td>inside</td><td><code>systemctl is-active syncthing@debian</code>, and <code>curl 127.0.0.1:8384/rest/noauth/health</code> must answer <code>{"status":"OK"}</code>.</td><td><span class="ok">ok</span> when both hold, otherwise <span class="crit">crit</span></td></tr>
-  </tbody>
+  <tr><th>check</th><th>what we look at</th><th>warn</th><th>crit</th></tr>
+  <tr><td><code>reachable</code></td><td>does the server answer at all (outside)</td><td>1 failed check</td><td>2 failed checks in a row (20 s)</td></tr>
+  <tr><td><code>website</code></td><td>does your website on port 80 answer with a status under 400 (outside)</td><td>never</td><td>no answer, or 400 and up</td></tr>
+  <tr><td><code>response</code></td><td>how long the website takes to answer (outside)</td><td>over 800 ms</td><td>never</td></tr>
+  <tr><td><code>disk</code></td><td>root disk use (inside)</td><td>80%</td><td>90%</td></tr>
+  <tr><td><code>memory</code></td><td>memory use (inside)</td><td>85%</td><td>never</td></tr>
+  <tr><td><code>cpu</code></td><td>CPU use across all cores (inside)</td><td>90% for 5 minutes straight</td><td>never</td></tr>
+  <tr><td><code>syncthing</code></td><td>the Syncthing service is running and reports itself healthy (inside)</td><td>never</td><td>stopped or unhealthy</td></tr>
 </table>
-<p>The same ssh command also runs <code>nproc</code>. That and the memory and disk totals are not checks; they are the VM's size in the dashboard's left pane. If the ssh command fails or times out, all four inside checks are <span class="unknown">unknown</span> for that tick and the dashboard shows their last seen value. The website check has no warn level: it is either answering or it isn't. A 404 on <code>/</code> counts as down, which is right for this site but would be wrong for a customer whose root page redirects to a 4xx on purpose.</p>
+<p>Only a critical check can open an incident and send an email. Warnings are there for you to see on the dashboard. That's why memory, CPU and response time never email you on their own: a busy server is not a broken one.</p>
 
-<h2 id="reachable">Why reachable reads the ssh greeting</h2>
-<p>The obvious way to ask "is the server up" is a TCP connect to one of its ports. That doesn't work here. The VM uses qemu's user-mode networking, where the ports <code>wired:2222</code> and <code>wired:8080</code> are forwarded by the qemu process itself on the host. qemu accepts the TCP connection on the host side before it knows whether anything in the guest will answer. With the guest kernel hung, or its network link pulled with <code>chaos.sh net-off</code>, a connect to <code>:8080</code> still succeeds.</p>
-<p>So the probe waits for proof from inside the guest: sshd speaks first, and its first bytes are always <code>SSH-2.0-...</code>. No greeting within 3 seconds, or a connection that closes without one, is a failure. No login happens; the probe disconnects as soon as it has read the banner. The VM has no address of its own on the host's network, so there is nothing to ping.</p>
-<p>One failure gives <span class="warn">warn</span>, the second in a row gives <span class="crit">crit</span>. At 10 seconds a tick, the dashboard shows a dead server as down about 20 seconds after it dies.</p>
+<h2 id="states">States</h2>
+<table>
+  <tr><th>glyph</th><th>state</th><th>meaning</th></tr>
+  <tr><td class="ok">●</td><td>ok</td><td>Within its threshold.</td></tr>
+  <tr><td>●</td><td>warn</td><td>Past the warning line. Yellow on the dashboard, no email.</td></tr>
+  <tr><td class="crit">▲</td><td>crit</td><td>Broken. If it stays that way, an incident opens and you get an email.</td></tr>
+  <tr><td>○</td><td>unknown</td><td>We couldn't read it this time, usually because the server is down. Disk, memory and CPU then show the last value we saw.</td></tr>
+</table>
 
-<h2 id="cpu">The CPU rule</h2>
-<p>High CPU on a VPS is normal for short bursts, so a single reading means nothing. The rule remembers when CPU first read 90% or more; if every reading since has also been 90% or more and 5 minutes have passed, the check goes warn. One lower reading, or one tick where ssh failed, resets the clock. <code>chaos.sh cpu-burn</code> exists to trigger it, but at the time of writing nobody has watched the 5-minute rule fire against the live VM. The code path is simple; it is still untested.</p>
+<h2 id="cpu">Why CPU needs 5 minutes</h2>
+<p>CPU spikes all the time: a backup, a deploy, a burst of traffic. A server at 100% for 30 seconds is doing its job. A server pinned at 90% or more for 5 minutes is worth a look. Any reading below 90% starts the 5 minutes over.</p>
 
-<h2 id="services">Services</h2>
-<p>nginx is covered by <code>website</code> from outside. Syncthing has no public port at all (its GUI and REST API listen on <code>127.0.0.1:8384</code> inside the guest), so it can only be checked from inside. Both its unit state and its health endpoint have to be good: a unit that is <code>active</code> but whose API doesn't answer reads as "unhealthy". The check's value is <code>running</code>, the unit state (<code>inactive</code>, <code>failed</code>, or "no answer"), or <code>unhealthy</code>.</p>
+<h2 id="disk">Disk</h2>
+<p>When disk use is climbing, the dashboard and the disk email estimate when it fills at the current rate. At 90% you get an email; at 80% you see a yellow row and nothing else.</p>
 
 </div></main>
 <script src="/docs/nav.js"></script>

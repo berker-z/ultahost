@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hostco docs · faq</title>
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<nav>
+  <div class="brand">◆ hostco docs</div>
+  <div class="sub">server health monitoring</div>
+  <a href="/docs/index.html">overview</a>
+  <a href="/docs/getting-started.html">getting started</a>
+  <a href="/docs/checks.html">checks and thresholds</a>
+  <a href="/docs/incidents.html">alerts and incidents</a>
+  <a href="/docs/dashboard.html">the dashboard</a>
+  <a href="/docs/drills.html">alert drills</a>
+  <a href="/docs/limits.html">limits</a>
+  <a href="/docs/faq.html" aria-current="page">faq</a>
+  <a href="/docs/support.html">contact support</a>
+  <div class="back"><a href="/">← dashboard</a></div>
+</nav>
+<main><div class="page">
+
+<h1>FAQ</h1>
+
+<h2 id="disk-85">Why didn't I get an email for disk at 85%?</h2>
+<p>85% is a warning. Disk warns at 80% and turns critical at 90%, and only critical checks send email. The dashboard shows the warning in yellow, along with an estimate of when the disk fills if it keeps growing.</p>
+
+<h2 id="since">Why does 30d uptime say "since"?</h2>
+<p>We only have history from the day monitoring started on your server. Until it has run for a full 30 days (or 7, or 24 hours), the figure covers less than the whole window, and the faint "since" tells you from when. A dash means there's no data for that window yet.</p>
+
+<h2 id="reboot">My server rebooted but no incident opened</h2>
+<p>That's expected for a quick reboot. A server has to miss 2 checks in a row, 20 seconds, before it counts as down. Most reboots are seen as one missed check, which is a warning and sends nothing. If your server rebooted on its own and you want to know why, the logs view shows exactly which checks failed and when.</p>
+
+<h2 id="quiet">My server kept failing but the emails stopped</h2>
+<p>It was marked unstable. After 3 incidents within 15 minutes we send one "unstable" email and stay quiet until the server has gone 10 minutes without anything critical. Then you get one "stable again" email. See <a href="/docs/incidents.html#unstable">unstable servers</a>.</p>
+
+<h2 id="unknown">What does "last seen" mean on disk, memory or CPU?</h2>
+<p>We read those from inside your server, so we can't read them while it's unreachable. The check shows unknown, and the row shows the last value we did read and when, so a dead server doesn't look like one with an empty disk.</p>
+
+<h2 id="cpu">I ran cpu-burn and nothing warned</h2>
+<p>The CPU check warns after 5 minutes at 90% or more. A drill lasts one minute, so you see it on the CPU graph and nowhere else.</p>
+
+<h2 id="fast">How quickly will I hear about an outage?</h2>
+<p>About 20 seconds after it starts: we check every 10 seconds and wait for 2 failures in a row.</p>
+
+<h2 id="missing">I didn't get an email at all</h2>
+<p>Check spam first. Then check the <em>send to</em> list in the alerts pane, and the logs view: <code>email sent</code> means at least one recipient got it, <code>email due</code> means nobody did. If it says sent and you still have nothing, <a href="/docs/support.html">contact support</a>.</p>
+
+</div></main>
+<script src="/docs/nav.js"></script>
+</body>
+</html>

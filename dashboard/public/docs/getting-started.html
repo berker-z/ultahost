@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hostco docs · getting started</title>
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<nav>
+  <div class="brand">◆ hostco docs</div>
+  <div class="sub">server health monitoring</div>
+  <a href="/docs/index.html">overview</a>
+  <a href="/docs/getting-started.html" aria-current="page">getting started</a>
+  <a href="/docs/checks.html">checks and thresholds</a>
+  <a href="/docs/incidents.html">alerts and incidents</a>
+  <a href="/docs/dashboard.html">the dashboard</a>
+  <a href="/docs/drills.html">alert drills</a>
+  <a href="/docs/limits.html">limits</a>
+  <a href="/docs/faq.html">faq</a>
+  <a href="/docs/support.html">contact support</a>
+  <div class="back"><a href="/">← dashboard</a></div>
+</nav>
+<main><div class="page">
+
+<h1>Getting started</h1>
+<p class="lede">Monitoring is already on for your server. Three steps make sure the alerts reach the right people.</p>
+
+<h2 id="login">1. Log in</h2>
+<p>Open the dashboard and log in with the username and password hostco sent you when your server was set up. You stay logged in for 12 hours on that browser. The logout link is at the bottom of the left pane.</p>
+<p>After 10 wrong passwords in 10 minutes the login page asks you to wait before trying again.</p>
+
+<h2 id="recipients">2. Add who gets alerts</h2>
+<p>The <strong>alerts</strong> pane on the overview has a <em>send to</em> field. Type an email address and press Enter or a comma. You can paste a whole list, separated by spaces, commas or semicolons. Click <code>[ save ]</code> when you're done; nothing changes until you do.</p>
+<p>You can have up to 10 recipients. Each one gets their own copy of every alert, so nobody sees the other addresses. Changes apply from the next alert.</p>
+<p>Add at least one address that you read on your phone. An alert that sits in a mailbox nobody checks hasn't helped anyone.</p>
+
+<h2 id="drill">3. Run a drill</h2>
+<p>Open <strong>lab</strong> in the left pane and start the <code>nginx-stop</code> drill. It stops your web server on purpose. About 20 seconds later the dashboard turns red and an email with the subject <code>[customer-vps] ▲ website stopped · server is up</code> arrives. After one minute the drill undoes itself, the website comes back, and a second email says so.</p>
+<p>If both emails arrived, you're set. If not, check spam, then the recipient list. <a href="/docs/drills.html">Alert drills</a> describes every drill.</p>
+
+</div></main>
+<script src="/docs/nav.js"></script>
+</body>
+</html>
