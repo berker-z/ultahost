@@ -26,7 +26,9 @@
 
 <h2 id="history">History and uptime</h2>
 <ul>
-  <li><strong>One hour, in memory.</strong> The checker keeps the last 360 samples, one hour at 10 seconds, and sends all of them in every snapshot (about 30 KB). Uptime, the status strip, the sparklines and the disk growth figures cover that hour and nothing older. A restart (every deploy) starts it over, which is why the dashboard sometimes says "uptime since start" and the recovered email "uptime since HH:MM". Real 7-day or 30-day uptime needs the samples on disk.</li>
+  <li><strong>Minute rollups, 30 days.</strong> Each closed minute becomes one line in <code>minutes.jsonl</code>: ticks reachable, ticks total, average disk, mem, cpu and response time, and the worst check state. Lines older than 30 days are dropped at startup. History started on 2026-12-21, so 7d and 30d uptime cover only the days since then; the dashboard says "since HH:MM" until a window is full.</li>
+  <li><strong>A restart loses the minute in progress</strong>, and the minutes the checker is down are simply missing: they show grey and don't count against uptime. Nothing watches the watcher.</li>
+  <li><strong>The raw 10-second samples stay in memory for one hour.</strong> The disk growth figure and the recovered email's "uptime since HH:MM" still come from that hour and start over on a restart.</li>
   <li><strong>Events and incidents survive restarts</strong>, but only the last 500 events are served. <code>events.jsonl</code> grows forever; there is no rotation.</li>
 </ul>
 

@@ -59,8 +59,8 @@ password  password</code></pre>
 
 <h2 id="status">Status pane</h2>
 <p>The large word is <span class="ok">● ONLINE</span> or <span class="crit">▲ DOWN</span>. DOWN means the latest reachability probe failed. ONLINE turns yellow when any check is warn or crit. Next to it: how long the server has been in its current state, counted from the samples the page has. "up at least 9m" means every sample on hand says up, so the real figure could be longer.</p>
-<p>Below that are three numbers. <strong>uptime</strong> is the share of samples in which the server was reachable, over every sample the checker holds: the last hour once it has been running that long. The label says which, <strong>uptime 1h</strong> or <strong>uptime since start</strong>, since the samples live in memory and a restart (every deploy) starts them over. <strong>checks</strong> is how many samples that is, 360 for a full hour. <strong>last check</strong> is the time of the latest one.</p>
-<p>The strip is the last hour in 60 one-minute blocks: green up, yellow some warning, red some downtime, grey no data. After a restart the blocks before it stay grey.</p>
+<p>Below that, <strong>uptime 24h</strong>, <strong>uptime 7d</strong> and <strong>uptime 30d</strong>: the share of checks in which the server was reachable over that window, from the minute rollups the checker keeps on disk for 30 days. History started on 2026-12-21, so a window that reaches back further covers only part of itself, and the figure gets a faint "since 18:26" (or a date) to say from when. A dash means no data at all. <strong>last check</strong> is the time of the latest check.</p>
+<p>The strip shows uptime over <code>1h | 24h | 7d | 30d</code>, picked with the switch above it. It has up to 300 blocks, each a merge of the minutes in it: green up, yellow some warning, red some downtime, grey no data. Minutes the checker was down or not yet running are grey, which is why the 30d view is mostly grey for now.</p>
 
 <h2 id="reboot">Reboot</h2>
 <p><code>[ reboot ]</code> sits under the status line. Click it and it asks again inline ("reboot customer-vps? the site goes down for ~30s"); only <code>[ yes, reboot ]</code> sends anything. The checker then tries a graceful reboot over ssh (<code>sudo systemctl --no-block reboot</code>), and if ssh fails or takes over 5 seconds, it presses the virtual reset button through QEMU's QMP socket. The pane shows which of the two it was.</p>
@@ -76,8 +76,8 @@ password  password</code></pre>
 <h2 id="checks">Checks pane</h2>
 <p>One row per check: glyph, name, a 20-cell bar for the percentage checks, the value, and the threshold in faint text. While a check is unknown the bar shows the last seen value in grey and the threshold column says "last seen N%". The header counts failing (crit) and warning checks, or says "all passing". What each check measures is on the <a href="/docs/checks.html">checks</a> page.</p>
 
-<h2 id="trends">Last hour pane</h2>
-<p>Three sparklines (response time, CPU, disk), each 30 characters of 2 minutes. A red dot marks a stretch where the server didn't answer; a faint floor block means no data. Under them, "disk full in ~N" when disk usage has been climbing over the last 30 minutes. The snapshot carries the full hour, so the lines fill end to end once the checker has been up that long.</p>
+<h2 id="trends">Trends pane</h2>
+<p>Three sparklines (response time, CPU, disk) over the range picked in the pane's title, <code>1h | 24h | 7d | 30d</code>, 30 characters each, built from the same minute rollups as the strip. A red dot marks a stretch where the server didn't answer; a faint floor block means no data. Under them, "disk full in ~N" when disk usage has been climbing over the last 30 minutes, worked out from the raw samples of the last hour.</p>
 
 <h2 id="incidents">Incidents pane</h2>
 <p>The open incident first, with a red tint and a running timer, then up to 20 earlier ones with start time, summary (like <code>disk crit</code> or <code>reachable, website crit</code>) and how long they lasted.</p>

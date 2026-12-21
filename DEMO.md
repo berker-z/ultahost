@@ -13,7 +13,7 @@ About eight minutes. Open https://ultahost.berkerz.dev (login `ultahost` / `pass
 
 ## Gaps to name
 
-- Uptime covers about an hour and resets when the checker restarts; there's no stored history.
+- Uptime history is minute rollups kept 30 days, but it only started today, so 7d and 30d are mostly grey and labelled "since". Minutes the checker itself was down don't count either way.
 - Flapping is folded into one unstable alert, but the thresholds are fixed: 3 incidents in 15 minutes, closed after 10 clean minutes. The first two incidents still send their own pairs.
 - One shared login, one server. The checker API is public behind a token.
 - No maintenance mode, so a slow reboot pages the customer.

@@ -181,14 +181,14 @@ flowchart LR
   <div class="cols">
     <div class="done"><h3 class="green">built</h3><ul class="plain">
       <li>Mock VPS with chaos switches</li><li>Checker as a systemd service</li><li>7 checks with states</li>
-      <li>Incidents with one email each way</li><li>Dashboard, live over a websocket</li><li>Public deploy behind a login</li><li>Tests on the incident rules</li>
+      <li>Incidents with one email each way</li><li>Dashboard, live over a websocket</li><li>Public deploy behind a login</li><li>Tests on the incident rules</li><li>30 days of uptime history</li>
     </ul></div>
     <div class="added"><h3 class="yellow">added during the build</h3><ul class="plain">
       <li>Customer site and Syncthing</li><li>Event log and Logs tab</li><li>HTML email templates</li><li>Editable recipients</li>
       <li>Reboot button</li><li>Flapping as one alert</li><li>Lab tab</li><li>Docs at /docs</li>
     </ul></div>
     <div class="cut"><h3 class="muted">cut</h3><ul class="plain">
-      <li>History beyond an hour</li><li>"Disk full in N days"</li><li>SMS, Slack, webhooks</li><li>Multiple servers, accounts</li>
+      <li>"Disk full in N days"</li><li>SMS, Slack, webhooks</li><li>Multiple servers, accounts</li>
       <li>SSL expiry, reboot detection</li><li>Maintenance windows</li><li>DDoS (the provider's edge)</li>
     </ul></div>
   </div>
@@ -206,14 +206,13 @@ flowchart LR
   <h2>Gaps and next</h2>
   <div class="cols" style="grid-template-columns:1fr 1fr">
     <div class="gap"><h3 class="yellow">known gaps</h3><ul class="plain">
-      <li>Uptime covers about an hour and resets on restart</li>
+      <li>Uptime history only starts today; 7d and 30d say "since"</li>
       <li>One server, one shared login</li>
       <li>The checker API is public behind a token</li>
       <li>No maintenance mode: a slow reboot pages</li>
       <li>Thresholds are fixed, not per customer</li>
     </ul></div>
     <div class="done"><h3 class="green">next, in order</h3><ul class="plain">
-      <li>Store history: real 24h, 7d and 30d uptime</li>
       <li>"Disk full in ~N days" warning</li>
       <li>Maintenance windows and planned reboots</li>
       <li>Alert settings panel: which checks email, thresholds, delays</li>

@@ -20,7 +20,6 @@ Copied from the `ultahost` board on Copland (keys ULTA-n). Ordered by priority; 
 | Deploy to ultahost.berkerz.dev with the API through a tunnel | ULTA-24 |
 | Alert settings panel: which checks email, thresholds, delays, flapping limits | ULTA-37 |
 | "Disk full in ~N days" projection | ULTA-31 |
-| 7d and 30d uptime with persistent storage | ULTA-32 |
 | Reboot detection and SSL expiry | ULTA-33 |
 | SMS, Slack, webhooks | ULTA-34 |
 | Multiple servers, per-customer accounts | ULTA-35 |
@@ -36,3 +35,4 @@ The cut line held for the list below it, but the build also grew sideways. These
 - A reboot button that really reboots the VM.
 - A login in front of everything (a Cloudflare Worker) and a token between the Worker and the checker.
 - Docs at `/docs`.
+- 7d and 30d uptime with persistent storage (ULTA-32, from below the cut line): a rollup per minute in `minutes.jsonl`, kept 30 days, and a `1h | 24h | 7d | 30d` switch on the uptime strip and the trends.

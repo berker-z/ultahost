@@ -52,4 +52,4 @@ Secrets (the Gmail app password and the checker token) live on wired under `~/ul
 
 ## Known gaps
 
-Uptime covers roughly the last hour and resets when the checker restarts. There is one server and one login. A reboot from the dashboard opens a real incident and sends real emails, since there's no maintenance mode. The public site URL is a temporary Cloudflare quick tunnel until a named tunnel is set up.
+Uptime history is a rollup per minute, kept 30 days, and it only started on 2026-12-21: the 7d and 30d figures say "since" until they fill up, and minutes the checker was down are missing rather than counted. There is one server and one login. A reboot from the dashboard opens a real incident and sends real emails, since there's no maintenance mode. The public site URL is a temporary Cloudflare quick tunnel until a named tunnel is set up.

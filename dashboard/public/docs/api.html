@@ -57,7 +57,9 @@
       "threshold": "service active and health OK", "state": "ok" }
     <span class="c">// ... website, response, mem, cpu</span>
   ],
-  "uptime": { "pct": 100, "samples": 360, "since": "2026-12-21T14:52:31.712Z" },
+  "uptime": { "h1": 100, "h24": 99.86, "d7": 99.86, "d30": 99.86,
+              "coverageSince": "2026-12-21T16:23:00.000Z", "pct24h": 99.86,
+              "pct": 100, "samples": 360, "since": "2026-12-21T14:52:31.712Z" },
   "history": [
     { "t": 1797868261864, "reachable": false, "httpMs": null,
       "disk": null, "mem": null, "cpu": null },
@@ -85,12 +87,25 @@
 <p>Field notes:</p>
 <ul>
   <li>Unknown numbers are <code>null</code>, never 0. When ssh failed, <code>disk</code>, <code>mem</code> and <code>cpu</code> have null fields, and those checks carry <code>lastSeen: { t, value }</code>.</li>
-  <li><code>uptime.pct</code> is the share of reachable samples among the ones in memory (at most 360, one hour), <code>samples</code> how many, and <code>since</code> when the oldest was taken. A <code>since</code> under an hour ago means the checker restarted. <code>history</code> carries all of them, about 30 KB.</li>
+  <li><code>uptime.h1</code>, <code>h24</code>, <code>d7</code> and <code>d30</code> are reachable ticks over all ticks in the minute rollups of that window, the minute in progress included, or <code>null</code> with no data. <code>coverageSince</code> is the oldest rollup: when it is younger than a window, that window's figure covers only the time since. <code>pct24h</code> is the same as <code>h24</code>.</li>
+  <li><code>uptime.pct</code>, <code>samples</code> and <code>since</code> cover only the raw samples in memory (at most 360, one hour), which start over on a restart. <code>history</code> carries all of them, about 30 KB.</li>
   <li><code>spec</code> is the VM's size from the last good ssh reading (<code>nproc</code>, <code>MemTotal</code>, <code>df</code>), kept while the VM is down. Fields are null until the first reading.</li>
   <li><code>rules</code> is when an email goes out, built by <code>alertRules()</code> in <code>incidents.js</code> from the thresholds the checker uses. The dashboard's Alerts pane renders it as is.</li>
   <li><code>incident</code> is the open incident or <code>null</code>. <code>incidents</code> has the latest 20, newest first, the open one included.</li>
   <li>Before the first tick the snapshot has <code>checkedAt: null</code> and empty <code>checks</code> and <code>history</code>, but already carries incidents, events and recipients loaded from disk.</li>
 </ul>
+
+<h2 id="history">GET /api/history</h2>
+<p>Minute rollups from <code>minutes.jsonl</code>, kept 30 days. <code>range</code> is <code>1h</code>, <code>24h</code> (the default), <code>7d</code> or <code>30d</code>; anything else is a 400. The range is cut into equal buckets, at most about 300 (1 minute for 1h, 5 for 24h, 34 for 7d, 144 for 30d), oldest first. Each bucket merges its rollups: <code>up</code> and <code>total</code> are summed tick counts, the metrics are averages weighted by ticks, <code>worst</code> is the worst state seen. A bucket with no data has <code>total: 0</code>, null metrics and <code>worst: "unknown"</code>.</p>
+<pre><code>GET /api/history?range=1h
+
+[
+  { "t": "2026-12-21T15:24:00.000Z", "up": 0, "total": 0, "disk": null,
+    "mem": null, "cpu": null, "httpMs": null, "worst": "unknown" },
+  <span class="c">// ...</span>
+  { "t": "2026-12-21T16:23:00.000Z", "up": 6, "total": 6, "disk": 25,
+    "mem": 27.8, "cpu": 2.5, "httpMs": 6, "worst": "ok" }
+]</code></pre>
 
 <h2 id="events">GET /api/events</h2>
 <p>Recent events from memory, newest first. Query parameters:</p>
