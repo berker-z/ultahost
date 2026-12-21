@@ -1,0 +1,17 @@
+[Unit]
+Description=ultahost checker: customer VPS health monitor on :8787
+
+[Service]
+WorkingDirectory=%h/ultahost/checker
+ExecStart=%h/ultahost/.tools/node/bin/node src/server.js
+# ssh comes from the system profile; user units start with a bare PATH.
+Environment=PATH=/run/current-system/sw/bin
+# Gmail login and ALERT_TO for alert emails ("-": without it the checker runs and alerts stay "email due").
+EnvironmentFile=-%h/ultahost/secrets/mail.env
+# CHECKER_TOKEN for the API. No "-": the unit refuses to start without it rather than run open.
+EnvironmentFile=%h/ultahost/secrets/checker.env
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,19 @@
+{
+  "name": "ultahost-checker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Customer VPS health checker for the ultahost interview PoC",
+  "author": "berker-z",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "preview": "node preview/render.js"
+  },
+  "dependencies": {
+    "nodemailer": "^10.6.10",
+    "ws": "^8.23.4"
+  }
+}
