@@ -15,7 +15,7 @@ const SERVICES = /** @type {Record<string, { unit: string, impact: string }>} */
 });
 
 /**
- * @typedef {import('./incidents.js').Incident} Incident
+ * @typedef {import('./incidents.js').Incident & { flapping?: boolean }} Incident   flapping: it opened as the 3rd within 15 min
  * @typedef {import('./rules.js').Check} Check
  * @typedef {{ host: string, reachable?: boolean, http?: { status: number|null, ms: number|null },
  *   disk?: { pct: number|null, usedGb: number|null, totalGb: number|null }, checks: Check[],
@@ -24,14 +24,18 @@ const SERVICES = /** @type {Record<string, { unit: string, impact: string }>} */
  * @typedef {{ subject: string, html: string, text: string }} Email
  */
 
+/** How long a flapping incident must stay clean before it closes (incidents.js holds the rule). */
+const STABLE_MIN = 10;
+
 /**
- * Pick the template for this incident: closed → recovered; unreachable → down;
+ * Pick the template for this incident: closed → recovered; flapping → unstable; unreachable → down;
  * disk crit → disk full; any other crit with the server up → service down.
  * @param {Incident} incident @param {Snapshot} snapshot @param {Opts} opts
  * @returns {Email}
  */
 export function render(incident, snapshot, opts) {
   if (incident.endedAt) return recovered(incident, snapshot, opts);
+  if (incident.flapping) return unstable(incident, snapshot, opts);
   if (incident.checks.includes('reachable')) return down(incident, snapshot, opts);
   if (snapshot.checks.some((c) => c.id === 'disk' && c.state === 'crit')) return diskFull(incident, snapshot, opts);
   return serviceDown(incident, snapshot, opts);
@@ -138,6 +142,41 @@ Dashboard: ${DASHBOARD_URL}`,
   };
 }
 
+/** 5 · unstable: the 3rd incident in 15 min opens as one. @param {Incident} incident @param {Snapshot} snap @param {Opts} opts @returns {Email} */
+export function unstable(incident, snap, opts) {
+  // The summary reads "flapping: down 3 times in 15 min (reachable, website)".
+  const m = /down (\d+) times in (\d+) min/.exec(incident.summary);
+  const times = m ? `down ${m[1]} times in ${m[2]} min` : 'keeps going down';
+  const rows = incident.checks.map((id) => snap.checks.find((c) => c.id === id) ?? { id, label: id, state: 'unknown', value: null })
+    .map((c) => row(c.state, c.label, show(/** @type {Check} */ (c), snap)));
+  const again = `We'll email again once it has been stable for ${STABLE_MIN} minutes.`;
+  const detail = m
+    ? `In the last ${m[2]} minutes ${snap.host} went down ${m[1]} times and came back each time.`
+    : `${snap.host} keeps going down and coming back.`;
+  return {
+    subject: `[${snap.host}] ▲ UNSTABLE · ${times}`,
+    html: frame(snap.host, `incident #${opts.number}`, 'crit', '▲ UNSTABLE', 'Your server keeps going down and coming back.',
+      `${esc(detail)} ${esc(again)}`,
+      table(rows) + todo([
+        'see what failed since the last boot: <span style="color:#d8dee9;">journalctl -b -p err</span>',
+        'check memory: <span style="color:#d8dee9;">free -m</span>, and <span style="color:#d8dee9;">journalctl -k | grep -i oom</span> for killed processes',
+        'or reboot it from the dashboard'])),
+    text: `▲ UNSTABLE: ${snap.host} ${times}
+
+${detail}
+${again}
+
+${textRows(rows)}
+
+What you can do:
+  - see what failed since the last boot: journalctl -b -p err
+  - check memory: free -m, and journalctl -k | grep -i oom
+  - or reboot it from the dashboard
+
+Dashboard: ${DASHBOARD_URL}`,
+  };
+}
+
 /** 4 · recovered. @param {Incident} incident @param {Snapshot} snap @param {Opts} opts @returns {Email} */
 export function recovered(incident, snap, opts) {
   const took = duration(Date.parse(incident.endedAt ?? '') - Date.parse(incident.startedAt));
@@ -167,12 +206,13 @@ export function recovered(incident, snap, opts) {
       parts.push({ short: `${label} running again`, lead: `${label} is running again` });
     }
   }
+  if (incident.flapping) parts.splice(0, parts.length, { short: 'stable again', lead: `${snap.host} is stable again` });
   if (parts.length === 0) parts.push({ short: 'recovered', lead: `${snap.host} recovered` });
   const lead = `${parts.map((p) => p.lead).join(', ')}.`;
-  const Lead = responding ? lead : cap(lead); // the host name stays lowercase
+  const Lead = responding || incident.flapping ? lead : cap(lead); // the host name stays lowercase
   const subject = parts.length === 1 ? parts[0].short : 'recovered';
-  const title = responding ? '✓ BACK UP' : '✓ RECOVERED';
-  const span = `${responding ? 'Down' : 'Failing'} from ${from} to ${to}`;
+  const title = incident.flapping ? '✓ STABLE' : responding ? '✓ BACK UP' : '✓ RECOVERED';
+  const span = `${incident.flapping ? 'Unstable' : responding ? 'Down' : 'Failing'} from ${from} to ${to}`;
   const still = snap.checks.filter((c) => c.state === 'warn' || c.state === 'crit');
   const status = still.length === 0 ? 'All checks pass.'
     : `${cap(still.map((c) => `${c.label} still ${c.state === 'warn' ? 'warning' : 'failing'}`).join(', '))}.`;

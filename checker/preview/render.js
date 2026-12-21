@@ -2,7 +2,7 @@
 // Run: node preview/render.js
 import fs from 'node:fs';
 import path from 'node:path';
-import { down, serviceDown, diskFull, recovered, esc } from '../src/templates.js';
+import { down, serviceDown, diskFull, recovered, unstable, esc } from '../src/templates.js';
 
 const dir = path.dirname(new URL(import.meta.url).pathname);
 const now = Date.parse('2026-12-21T16:04:00Z'); // 19:04 in Istanbul
@@ -52,6 +52,14 @@ const emails = {
   'recovered-disk': recovered({ id: 'inc-3', startedAt: ago(9), endedAt: ago(0), checks: ['disk'], summary: 'disk crit' },
     snap({ disk: { pct: 41, usedGb: 1.5, totalGb: 3.7 }, uptime: { pct: 100, since: ago(25) } },
       [{ id: 'disk', label: 'disk', state: 'ok', value: 41 }, { id: 'response', label: 'response', state: 'warn', value: 870 }]), { number: 16 }),
+  'unstable': unstable({ id: 'inc-4', startedAt: ago(0), endedAt: null, checks: ['reachable', 'website'], flapping: true,
+    summary: 'flapping: down 3 times in 15 min (reachable, website)' },
+    snap({ reachable: false, http: { status: null, ms: null }, history: history((i) => ({ reachable: i % 40 > 3 && i < N - 2 })) }, [
+      { id: 'reachable', label: 'reachable', state: 'crit', value: false },
+      { id: 'website', label: 'website', state: 'crit', value: null },
+    ]), { number: 17 }),
+  'recovered-unstable': recovered({ id: 'inc-4', startedAt: ago(24.2), endedAt: ago(0), checks: ['reachable', 'website'], flapping: true,
+    summary: 'flapping: down 3 times in 15 min (reachable, website)' }, snap({}, []), { number: 17 }),
   'recovered-service': recovered({ id: 'inc-2', startedAt: ago(0.7), endedAt: ago(0), checks: ['syncthing'], summary: 'syncthing crit' },
     snap({}, []), { number: 15 }),
 };
