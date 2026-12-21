@@ -6,7 +6,7 @@
   "author": "berker-z",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc && vite build",
+    "build": "tsc && vite build && mkdir -p dist/summary && cp ../summary/index.html dist/summary/index.html",
     "preview": "vite preview --host"
   },
   "dependencies": {

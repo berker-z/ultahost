@@ -6,9 +6,10 @@
 //   /api/*         proxied to CHECKER_ORIGIN with X-Checker-Token
 //   /ws            websocket proxied to CHECKER_ORIGIN/ws, same header
 //   /docs, /docs/* the public docs site (static assets, no login)
+//   /summary/      the public executive summary (static, no login)
 //   anything else  the built dashboard (static assets)
 //
-// Everything but /login and /docs needs a valid session.
+// Everything but /login, /docs and /summary needs a valid session.
 
 import { loginPage } from "./login";
 
@@ -51,6 +52,9 @@ export default {
     // a missing page is a 404, never the dashboard.
     if (url.pathname === "/docs") return redirect("/docs/" + url.search, undefined, 301);
     if (url.pathname.startsWith("/docs/")) return env.ASSETS.fetch(request);
+    // The executive summary is public too, copied from summary/ at build time.
+    if (url.pathname === "/summary") return redirect("/summary/" + url.search, undefined, 301);
+    if (url.pathname.startsWith("/summary/")) return env.ASSETS.fetch(request);
 
     const isApi = url.pathname === "/api" || url.pathname.startsWith("/api/");
     const isWs = url.pathname === "/ws";
