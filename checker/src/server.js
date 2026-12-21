@@ -2,8 +2,9 @@
 // Every 10s: probe.js checks it from outside, collect.js reads disk/mem/cpu over ssh,
 // rules.js turns that into ok|warn|crit|unknown, incidents.js into events and incidents.
 // The last 360 samples (1h) stay in memory, and all of them go out in every snapshot;
-// events and incidents go to ~/ultahost/data/*.jsonl.
+// events and incidents go to ~/ultahost/data/*.jsonl, a rollup per minute to minutes.jsonl (history.js, 30 days).
 // Serves GET /api/status (snapshot JSON), GET /api/health, GET /api/events?limit=N&level=crit,warn,
+// GET /api/history?range=1h|24h|7d|30d,
 // GET/PUT /api/recipients, POST /api/actions/reboot, POST /api/chaos/:id (lab), and /ws: a bare snapshot on connect and every tick, plus
 // {type:'event', event} as each event happens. Alert emails go out through notify.js.
 // With CHECKER_TOKEN set, all of it except /api/health needs the X-Checker-Token header (from the Worker).
@@ -19,6 +20,7 @@ import { append, readAll, loadRecipients, saveRecipients, EVENTS_FILE, INCIDENTS
 import { notify, mailEnabled, defaultRecipients } from './notify.js';
 import { reboot } from './actions.js';
 import { initChaos, known, run as runChaos, active as chaosActive } from './chaos.js';
+import { createHistory, RANGES } from './history.js';
 
 const PORT = 8787;
 const TICK_MS = 10_000;
@@ -42,6 +44,8 @@ let running = false;
 const spec = { cpus: /** @type {number|null} */ (null), memMb: /** @type {number|null} */ (null),
   diskGb: /** @type {number|null} */ (null) };
 const RULES = alertRules(TICK_MS);
+/** Minute rollups for 30 days, in ~/ultahost/data/minutes.jsonl. */
+const history = createHistory();
 
 // Load what earlier runs stored. An incident is written on open and again on close, so the last line per id wins.
 const storedEvents = readAll(EVENTS_FILE);
@@ -96,6 +100,12 @@ async function tick() {
       spec.diskGb = inside.disk.totalGb;
     }
     evaluation = evaluate(sample, evaluation);
+    const states = evaluation.checks.map((c) => c.state);
+    history.add({
+      t, reachable: sample.reachable, httpMs: sample.http.ms,
+      disk: sample.disk?.pct ?? null, mem: sample.mem?.pct ?? null, cpu: sample.cpu?.pct ?? null,
+      worst: ['crit', 'warn', 'unknown'].find((s) => states.includes(s)) ?? 'ok',
+    });
     samples.push(sample);
     if (samples.length > KEEP) samples.shift();
     const result = step(incidentState, evaluation.checks, t);
@@ -144,7 +154,11 @@ function snapshot() {
     cpu: { pct: s.cpu?.pct ?? null },
     checks: evaluation.checks,
     // Over every sample in memory: the last hour, or since the checker started if that is less.
-    uptime: { pct: uptimePct(samples), samples: samples.length, since: new Date(samples[0].t).toISOString() },
+    // pct/since: the in-memory hour (emails use it). h1..d30 come from the minute rollups (history.js).
+    uptime: (() => {
+      const u = history.uptime(Date.now());
+      return { ...u, pct24h: u.h24, pct: uptimePct(samples), samples: samples.length, since: new Date(samples[0].t).toISOString() };
+    })(),
     history: samples.map((h) => ({
       t: h.t, reachable: h.reachable, httpMs: h.http.ms,
       disk: h.disk?.pct ?? null, mem: h.mem?.pct ?? null, cpu: h.cpu?.pct ?? null,
@@ -222,6 +236,12 @@ const server = http.createServer((req, res) => {
   // Everything else needs the token. It comes from the Worker; users log in at the Worker.
   if (!authorized(req)) return send(401, { error: 'unauthorized' });
   if (req.method === 'GET' && req.url === '/api/status') return send(200, snapshot());
+  if (req.method === 'GET' && url.pathname === '/api/history') {
+    // ?range=1h|24h|7d|30d (default 24h): at most ~300 merged minute rollups, empty buckets at total 0.
+    const range = url.searchParams.get('range') ?? '24h';
+    if (!(range in RANGES)) return send(400, { error: 'range must be 1h, 24h, 7d or 30d' });
+    return send(200, history.points(/** @type {keyof typeof RANGES} */ (range), Date.now()));
+  }
   // Alert recipients.
   if (url.pathname === '/api/recipients') {
     if (req.method === 'GET') return send(200, { recipients });
