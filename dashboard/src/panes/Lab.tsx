@@ -9,7 +9,7 @@ const SCENARIOS: { id: string; undo: string; what: string; trips: string }[] = [
   { id: "nginx-stop", undo: "nginx-start", what: "stops nginx", trips: "website" },
   { id: "syncthing-stop", undo: "syncthing-start", what: "stops syncthing", trips: "syncthing" },
   { id: "net-off", undo: "net-on", what: "cuts the VM's network cable", trips: "reachable, website" },
-  { id: "cpu-burn", undo: "cpu-stop", what: "one busy loop per core", trips: "cpu" },
+  { id: "cpu-burn", undo: "cpu-stop", what: "one busy loop per core", trips: "cpu, after 5 min" },
 ];
 
 // A POST's answer wins over the snapshot for this long, until the next tick catches up.

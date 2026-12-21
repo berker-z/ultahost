@@ -40,7 +40,7 @@ export const SCENARIOS = {
     undo: link(true),
   },
   'cpu-burn': {
-    undoId: 'cpu-stop', undoMs: 5 * MIN,
+    undoId: 'cpu-stop', undoMs: 7 * MIN, // cpu only warns after 5 min at 90%, so it needs longer
     // One busy loop per core, pids kept in /run/cpu-burn.pids. Stop any earlier ones first.
     run: ssh(`sudo bash -c '[ -f /run/cpu-burn.pids ] && xargs -r kill < /run/cpu-burn.pids; ` +
       `for i in $(seq $(nproc)); do setsid nohup sh -c "while :; do :; done" </dev/null >/dev/null 2>&1 & echo $!; done > /run/cpu-burn.pids'`),
