@@ -77,7 +77,7 @@ tail -f ~/ultahost/data/events.jsonl</code></pre>
 npm install
 npm run dev          <span class="c"># vite --host, http://localhost:5173</span></code></pre>
 <p><code>dashboard/.env.local</code> sets <code>VITE_CHECKER_URL=same-origin</code>, so the page asks its own origin for <code>/api</code> and <code>/ws</code>, and <code>CHECKER_TOKEN</code>, which Vite's proxy adds as <code>X-Checker-Token</code> when it forwards those to the checker. <code>CHECKER_TARGET</code> overrides where the proxy points (default <code>http://wired:8787</code>). The token has no <code>VITE_</code> prefix, so it stays in the dev server and never reaches the browser. There is no login in dev.</p>
-<p>Without a checker, <code>?mock=ok</code>, <code>?mock=disk</code> and <code>?mock=down</code> show fixtures. These docs are plain files in <code>dashboard/public/docs/</code>; Vite serves them in dev and copies them into <code>dist/</code> on build.</p>
+<p>These docs are plain files in <code>dashboard/public/docs/</code>; Vite serves them in dev and copies them into <code>dist/</code> on build.</p>
 
 <h2 id="worker">The Worker</h2>
 <p><code>worker/</code> is the Cloudflare Worker named <code>ultahost-dashboard</code>. It serves the built dashboard from <code>../dashboard/dist</code> and handles login and the proxy (see <a href="/docs/api.html#worker">API</a>).</p>

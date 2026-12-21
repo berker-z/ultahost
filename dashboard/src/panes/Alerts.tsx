@@ -11,7 +11,7 @@ const Rule = ({ ok, k, note }: { ok?: boolean; k: string; note?: string }) => (
 );
 
 // The rules come from the checker (incidents.js alertRules), built from the thresholds it uses.
-export function Alerts({ snap, mock }: { snap: Snapshot; mock: boolean }) {
+export function Alerts({ snap }: { snap: Snapshot }) {
   const a = snap.lastAlert;
   return (
     <WidgetFrame title="ALERTS">
@@ -23,7 +23,7 @@ export function Alerts({ snap, mock }: { snap: Snapshot; mock: boolean }) {
       )}
 
       <div className="text-label mt-4">send to</div>
-      <Recipients fromSnap={snap.recipients} mock={mock} />
+      <Recipients fromSnap={snap.recipients} />
 
       <div className="text-label mt-4">last sent</div>
       <div className="text-[13px] py-1">

@@ -4,16 +4,14 @@ import { api } from "../api";
 
 const MAX = 10;
 const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
-const MOCK_START = ["ops@customer.example"];
 
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 // The ALERTS pane's recipient list. `server` is what the checker has (from
-// the snapshot or one GET); `draft` is the list being edited. In mock mode
-// the list lives here only.
-export function Recipients({ fromSnap, mock }: { fromSnap: string[] | null; mock: boolean }) {
-  const [server, setServer] = useState<string[] | null>(mock ? MOCK_START : null);
-  const [draft, setDraft] = useState<string[]>(mock ? MOCK_START : []);
+// the snapshot or one GET); `draft` is the list being edited.
+export function Recipients({ fromSnap }: { fromSnap: string[] | null }) {
+  const [server, setServer] = useState<string[] | null>(null);
+  const [draft, setDraft] = useState<string[]>([]);
   const [input, setInput] = useState("");
   const [rejected, setRejected] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +24,6 @@ export function Recipients({ fromSnap, mock }: { fromSnap: string[] | null; mock
 
   // One GET on load; the snapshot keeps it current afterwards.
   useEffect(() => {
-    if (mock) return;
     let stop = false;
     api("/api/recipients")
       .then((r) => (r.ok ? r.json() : Promise.reject()))
@@ -36,11 +33,11 @@ export function Recipients({ fromSnap, mock }: { fromSnap: string[] | null; mock
       })
       .catch(() => {});
     return () => void (stop = true);
-  }, [mock]);
+  }, []);
 
   useEffect(() => {
-    if (!mock && fromSnap) setServer((s) => (s && same(s, fromSnap) ? s : fromSnap));
-  }, [mock, fromSnap?.join(",")]);
+    if (fromSnap) setServer((s) => (s && same(s, fromSnap) ? s : fromSnap));
+  }, [fromSnap?.join(",")]);
 
   // Follow the server while nothing is being edited.
   const lastServer = useRef<string[] | null>(null);
@@ -90,10 +87,6 @@ export function Recipients({ fromSnap, mock }: { fromSnap: string[] | null; mock
   async function save() {
     setError(null);
     setRejected([]);
-    if (mock) {
-      setServer(draft);
-      return flash();
-    }
     setBusy(true);
     try {
       const r = await api("/api/recipients", {
@@ -130,7 +123,7 @@ export function Recipients({ fromSnap, mock }: { fromSnap: string[] | null; mock
 
   return (
     <div className="text-[13px]">
-      {server === null && !mock ? (
+      {server === null ? (
         <div className="py-1 text-faint">—</div>
       ) : (
         <ul>
@@ -144,7 +137,7 @@ export function Recipients({ fromSnap, mock }: { fromSnap: string[] | null; mock
           ))}
         </ul>
       )}
-      {(server !== null || mock) && (
+      {server !== null && (
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}

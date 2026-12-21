@@ -1,10 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Event, Snapshot } from "../types";
 import { api } from "../api";
 
 const HOLD_MS = 120_000; // the checker refuses a second reboot within this
-const MOCK_DOWN_MS = 6_000;
-const MOCK_UP_MS = 34_000;
 
 type Phase =
   | { k: "idle" }
@@ -25,39 +23,22 @@ function Act({ onClick, disabled, children, tone = "" }: { onClick?: () => void;
 }
 
 // The STATUS pane's reboot control: ask, confirm inline, then follow the
-// server down and back up. In mock mode it plays the same story with
-// timers and invented log events, without touching the network.
+// server down and back up.
 export function Reboot({
   snap,
   now,
-  mock,
   log,
-  onMockEvent,
 }: {
   snap: Snapshot;
   now: number;
-  mock: boolean;
   log: Event[];
-  onMockEvent: (e: Event) => void;
 }) {
   const [phase, setPhase] = useState<Phase>({ k: "idle" });
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   const host = snap.host;
 
   async function reboot() {
     setPhase({ k: "sending" });
-    if (mock) {
-      const at = Date.now();
-      const ev = (dt: number, level: Event["level"], source: string, message: string, kind = "action") =>
-        timers.current.push(setTimeout(() => onMockEvent({ id: `mock-${at}-${dt}`, t: Date.now(), level, kind, source, message }), dt));
-      timers.current.push(setTimeout(() => setPhase({ k: "rebooting", at, method: "graceful", sawDown: false }), 400));
-      ev(400, "info", "checker", "reboot requested (graceful)");
-      ev(MOCK_DOWN_MS, "crit", "reachable", "no reply to ping or http", "state");
-      ev(MOCK_UP_MS, "ok", "reachable", `back up after reboot, ${Math.round(MOCK_UP_MS / 1000)}s`);
-      return;
-    }
     try {
       const r = await api("/api/actions/reboot", { method: "POST" });
       const body = await r.json().catch(() => ({}));
@@ -79,14 +60,14 @@ export function Reboot({
     if (backEvent) {
       const m = /(\d+)\s*s\b/.exec(backEvent.message);
       setPhase({ k: "back", secs: m ? Number(m[1]) : Math.round(((backEvent.t ?? Date.now()) - phase.at) / 1000) });
-    } else if (!mock && !snap.reachable && !phase.sawDown) {
+    } else if (!snap.reachable && !phase.sawDown) {
       setPhase({ ...phase, sawDown: true });
-    } else if (!mock && phase.sawDown && snap.reachable) {
+    } else if (phase.sawDown && snap.reachable) {
       setPhase({ k: "back", secs: Math.round((Date.now() - phase.at) / 1000) });
     } else if (now - phase.at > HOLD_MS) {
       setPhase({ k: "error", text: phase.sawDown ? "still not back after 120s" : "no downtime seen in 120s" });
     }
-  }, [phase, log, snap.reachable, now, mock]);
+  }, [phase, log, snap.reachable, now]);
 
   let body;
   switch (phase.k) {

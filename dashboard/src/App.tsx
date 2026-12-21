@@ -1,8 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { adapt, type Event } from "./types";
-import { MOCKS, mockSnapshot } from "./mock";
+import { useEffect, useState } from "react";
 import { CHECKER_LABEL } from "./api";
-import { mergeEvents, useNow, useSnapshot, type LogEvent } from "./useSnapshot";
+import { useNow, useSnapshot } from "./useSnapshot";
 import { WidgetFrame } from "./ui/WidgetFrame";
 import { Statusline, type Tab } from "./panes/Statusline";
 import { Banner } from "./panes/Banner";
@@ -13,10 +11,6 @@ import { Trends } from "./panes/Trends";
 import { Incidents } from "./panes/Incidents";
 import { Logs } from "./panes/Logs";
 import { Lab } from "./panes/Lab";
-
-// ?mock=ok|disk|down shows a fixture instead of the live checker.
-const param = new URLSearchParams(location.search).get("mock");
-const mock = MOCKS.find(([key]) => key === param)?.[0] ?? null;
 
 // #logs or #lab picks the tab, so a reload stays on it.
 const readTab = (): Tab => (location.hash === "#logs" ? "logs" : location.hash === "#lab" ? "lab" : "overview");
@@ -33,20 +27,15 @@ function useTab() {
 export function App() {
   const now = useNow();
   const tab = useTab();
-  const live = useSnapshot(mock === null);
-  const fixture = useMemo(() => (mock ? adapt(mockSnapshot(mock)) : null), []);
-  const snap = fixture ?? live.snap;
-
-  // In mock mode the log is the fixture's events plus what the reboot demo adds.
-  const [mockLog, setMockLog] = useState<LogEvent[]>(() => fixture?.events ?? []);
-  const onMockEvent = useCallback((e: Event) => setMockLog((l) => mergeEvents(l, [e], Date.now())), []);
-  const log = mock ? mockLog : live.log;
-  const note = mock || live.history !== "missing" ? null
+  const live = useSnapshot(true);
+  const snap = live.snap;
+  const log = live.log;
+  const note = live.history !== "missing" ? null
     : "/api/events: not found on the checker";
 
   return (
     <>
-      <Statusline snap={snap} conn={live.conn} mock={mock} now={now} tab={tab} />
+      <Statusline snap={snap} conn={live.conn} now={now} tab={tab} />
       {snap && <Banner snap={snap} now={now} />}
       {!snap ? (
         <WidgetFrame title="STATUS">
@@ -60,12 +49,12 @@ export function App() {
         </main>
       ) : tab === "logs" ? (
         <main className="grid gap-px bg-divider grid-cols-1">
-          <Logs events={log} following={!mock && live.conn === "live"} note={note} now={now} />
+          <Logs events={log} following={live.conn === "live"} note={note} now={now} />
         </main>
       ) : (
         <main className="grid gap-px bg-divider grid-cols-1 md:grid-cols-3">
-          <Status snap={snap} now={now} reboot={{ mock: mock !== null, log, onMockEvent }} />
-          <Alerts snap={snap} mock={mock !== null} />
+          <Status snap={snap} now={now} reboot={{ log }} />
+          <Alerts snap={snap} />
           <Checks snap={snap} />
           <Trends snap={snap} now={now} />
           <Incidents snap={snap} now={now} />

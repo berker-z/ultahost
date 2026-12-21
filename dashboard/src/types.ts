@@ -156,7 +156,7 @@ function sample(x: unknown): Sample | null {
 }
 
 // New wire: { id, startedAt, endedAt, checks, summary }. The older
-// { severity, label, note } shape (and the mocks before it) still reads.
+// { severity, label, note } shape still reads.
 function incident(x: unknown): Incident | null {
   if (!x || typeof x !== "object") return null;
   const i = obj(x);
