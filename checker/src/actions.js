@@ -24,7 +24,7 @@ export async function reboot() {
  * @param {string} command one JSON line
  * @returns {Promise<void>}
  */
-function qmp(command) {
+export function qmp(command) {
   return new Promise((resolve, reject) => {
     const sock = net.connect(QMP_SOCKET);
     let replies = 0;

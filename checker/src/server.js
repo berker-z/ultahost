@@ -4,7 +4,7 @@
 // The last 360 samples (1h) stay in memory, and all of them go out in every snapshot;
 // events and incidents go to ~/ultahost/data/*.jsonl.
 // Serves GET /api/status (snapshot JSON), GET /api/health, GET /api/events?limit=N&level=crit,warn,
-// GET/PUT /api/recipients, POST /api/actions/reboot, and /ws: a bare snapshot on connect and every tick, plus
+// GET/PUT /api/recipients, POST /api/actions/reboot, POST /api/chaos/:id (lab), and /ws: a bare snapshot on connect and every tick, plus
 // {type:'event', event} as each event happens. Alert emails go out through notify.js.
 // With CHECKER_TOKEN set, all of it except /api/health needs the X-Checker-Token header (from the Worker).
 // Run: node src/server.js (port 8787). Deployed by deploy.sh as the ultahost-checker user unit.
@@ -18,6 +18,7 @@ import { initialState, step, event, alertRules } from './incidents.js';
 import { append, readAll, loadRecipients, saveRecipients, EVENTS_FILE, INCIDENTS_FILE } from './store.js';
 import { notify, mailEnabled, defaultRecipients } from './notify.js';
 import { reboot } from './actions.js';
+import { initChaos, known, run as runChaos, active as chaosActive } from './chaos.js';
 
 const PORT = 8787;
 const TICK_MS = 10_000;
@@ -129,6 +130,7 @@ function snapshot() {
     events: events.slice(-UI_EVENTS).reverse(),
     recipients,
     rules: RULES,
+    chaos: chaosActive(),
   };
   if (!s || !evaluation) return { checkedAt: null, host: 'customer-vps', spec, checks: [], history: [], ...alerting };
   return {
@@ -211,7 +213,7 @@ const server = http.createServer((req, res) => {
   };
   const url = new URL(req.url ?? '/', 'http://checker');
   if (req.method === 'OPTIONS') {
-    const methods = { '/api/actions/reboot': 'POST', '/api/recipients': 'GET, PUT' }[url.pathname] ?? 'GET';
+    const methods = url.pathname.startsWith('/api/chaos/') ? 'POST' : { '/api/actions/reboot': 'POST', '/api/recipients': 'GET, PUT' }[url.pathname] ?? 'GET';
     return preflight(methods);
   }
   if (req.method === 'GET' && url.pathname === '/api/health') {
@@ -264,6 +266,17 @@ const server = http.createServer((req, res) => {
     );
     return;
   }
+  // Lab: break the VM on purpose (chaos.js), or undo it.
+  if (url.pathname.startsWith('/api/chaos/')) {
+    const id = url.pathname.slice('/api/chaos/'.length);
+    if (!known(id)) return send(404, { ok: false, error: 'unknown scenario' });
+    if (req.method !== 'POST') return send(405, { ok: false, error: 'POST only' });
+    runChaos(id).then(
+      () => send(202, { ok: true, active: chaosActive() }),
+      (/** @type {Error} */ err) => send(500, { ok: false, error: err.message, active: chaosActive() }),
+    );
+    return;
+  }
   if (req.method === 'GET' && url.pathname === '/api/events') {
     // Newest first; limit 1-500 (default 200); level is a comma list, all levels when absent.
     const n = Number(url.searchParams.get('limit') ?? 200);
@@ -291,5 +304,6 @@ server.listen(PORT, '0.0.0.0', () => console.log(`checker listening on :${PORT}`
 emit(event(Date.now(), 'info', 'system', 'checker',
   `checker started: ${events.length} events, ${incidents.length} incidents loaded` +
   (incidentState.open ? `, incident still open: ${incidentState.open.summary}` : '')));
+initChaos(emit);
 tick();
 setInterval(tick, TICK_MS);
