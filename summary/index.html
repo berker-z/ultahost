@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ultahost · summary</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --surface: #262b35; --raised: #313847; --bar: #1e2a3a; --divider: #171c26;
+  --ink: #d8dee9; --bright: #eceff4; --muted: #616e88; --faint: #4c566a;
+  --accent: #88c0d0; --red: #bf616a; --yellow: #ebcb8b; --green: #a3be8c; --blue: #81a1c1; --magenta: #b48ead;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { background: var(--divider); color: var(--ink); font: 17px/1.65 system-ui, sans-serif;
+  display: grid; grid-template-columns: 250px 1fr; gap: 1px; min-height: 100vh; }
+a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+code, .mono { font-family: "JetBrains Mono", monospace; font-size: .88em; }
+code { background: var(--raised); padding: 1px 6px; color: var(--bright); }
+b { color: var(--bright); font-weight: 600; }
+.red { color: var(--red); } .green { color: var(--green); } .yellow { color: var(--yellow); } .muted { color: var(--muted); } .faint { color: var(--faint); }
+
+nav { background: var(--surface); position: sticky; top: 0; height: 100vh; padding: 22px 18px;
+  font-family: "JetBrains Mono", monospace; font-size: 13px; display: flex; flex-direction: column; }
+nav .brand { color: var(--bright); font-size: 15px; }
+nav .sub { color: var(--muted); font-size: 12px; margin: 2px 0 24px; }
+nav a { color: var(--muted); padding: 5px 0 5px 10px; border-left: 2px solid transparent; }
+nav a:hover, nav a.on { color: var(--accent); border-left-color: var(--accent); text-decoration: none; }
+nav .foot { margin-top: auto; color: var(--faint); font-size: 11px; line-height: 1.6; }
+
+main { background: var(--surface); }
+section { padding: 56px 64px; max-width: 1120px; border-bottom: 1px solid var(--divider); }
+h2 { font: 500 14px "JetBrains Mono", monospace; letter-spacing: .16em; color: var(--blue); text-transform: uppercase;
+  display: flex; align-items: center; gap: 12px; margin-bottom: 26px; }
+h2::before { content: "──"; color: var(--faint); letter-spacing: 0; }
+h2::after { content: ""; flex: 1; border-top: 1px solid rgba(76,86,106,.5); }
+h1 { font: 600 44px/1.15 "JetBrains Mono", monospace; color: var(--bright); letter-spacing: -.01em; margin-bottom: 18px; }
+.lede { font-size: 21px; color: var(--ink); max-width: 46em; }
+p { max-width: 46em; margin-bottom: 14px; }
+
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--divider); margin: 34px 0 10px; }
+.kpi { background: var(--raised); padding: 18px 20px; }
+.kpi .v { font: 600 30px "JetBrains Mono", monospace; color: var(--bright); }
+.kpi .l { font: 12px "JetBrains Mono", monospace; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+
+.links { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; background: var(--divider); margin-top: 26px; }
+.links div { background: var(--raised); padding: 14px 18px; font-size: 15px; }
+.links .k { font: 12px "JetBrains Mono", monospace; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; display: block; }
+
+.diagram { background: var(--raised); padding: 24px; overflow-x: auto; margin: 8px 0 20px; }
+.diagram .mermaid { display: flex; justify-content: center; }
+
+.loop { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; background: var(--divider); margin: 10px 0 24px; }
+.loop div { background: var(--raised); padding: 16px; font-size: 14px; }
+.loop .n { font: 600 13px "JetBrains Mono", monospace; color: var(--accent); display: block; margin-bottom: 6px; }
+
+table { width: 100%; border-collapse: collapse; font-size: 15px; margin-top: 6px; }
+th { text-align: left; font: 500 12px "JetBrains Mono", monospace; color: var(--muted); text-transform: uppercase; letter-spacing: .08em;
+  padding: 0 16px 10px 0; border-bottom: 1px solid var(--faint); }
+td { padding: 12px 16px 12px 0; vertical-align: top; border-bottom: 1px solid rgba(76,86,106,.3); }
+td:first-child { color: var(--bright); font-weight: 600; width: 22%; }
+td.why { color: var(--ink); } td.cost { color: var(--muted); width: 28%; }
+
+.cols { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1px; background: var(--divider); }
+.cols > div { background: var(--raised); padding: 20px; }
+.cols h3 { font: 500 13px "JetBrains Mono", monospace; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 10px; }
+ul.plain { list-style: none; font-size: 15px; }
+ul.plain li { padding: 4px 0 4px 18px; position: relative; }
+ul.plain li::before { position: absolute; left: 0; font-family: "JetBrains Mono", monospace; }
+.done li::before { content: "✓"; color: var(--green); }
+.cut li::before { content: "·"; color: var(--faint); }
+.added li::before { content: "+"; color: var(--yellow); }
+.gap li::before { content: "▲"; color: var(--yellow); font-size: 11px; top: 8px; }
+
+.catch { background: var(--raised); padding: 18px 22px; margin-bottom: 1px; display: grid; grid-template-columns: 150px 1fr; gap: 6px 18px; font-size: 15px; }
+.catch .t { grid-column: 1 / -1; color: var(--bright); font-weight: 600; font-size: 16px; }
+.catch .k { font: 12px "JetBrains Mono", monospace; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; padding-top: 3px; }
+
+.timeline { font: 13px/1.9 "JetBrains Mono", monospace; columns: 2; column-gap: 40px; margin-top: 14px; }
+.timeline span { color: var(--faint); }
+</style>
+</head>
+<body>
+<nav>
+  <div class="brand">◆ ultahost</div>
+  <div class="sub">server health monitor · PoC</div>
+  <a href="#summary">summary</a>
+  <a href="#live">what's live</a>
+  <a href="#architecture">architecture</a>
+  <a href="#loop">how it works</a>
+  <a href="#decisions">decisions</a>
+  <a href="#scope">scope</a>
+  <a href="#ai">how AI was used</a>
+  <a href="#next">gaps and next</a>
+  <div class="foot">updated 21 dec 2026<br>github.com/berker-z/ultahost</div>
+</nav>
+
+<main>
+
+<section id="summary">
+  <h2>Summary</h2>
+  <h1>Customers hear about outages from us, not from their users.</h1>
+  <p class="lede">A hosting customer's VPS is watched from outside and from inside every 10 seconds. When something stays broken, the customer gets one email. When it's fixed, they get one more. A dashboard shows what happened and lets them act.</p>
+  <div class="kpis">
+    <div class="kpi"><div class="v">~20s</div><div class="l">problem to email</div></div>
+    <div class="kpi"><div class="v">1 + 1</div><div class="l">emails per incident</div></div>
+    <div class="kpi"><div class="v">7</div><div class="l">checks per tick</div></div>
+    <div class="kpi"><div class="v">19</div><div class="l">commits, one per slice</div></div>
+  </div>
+  <p class="muted" style="margin-top:18px">Success metric: the share of critical incidents the customer hears about from us first. Second to that, time from problem to email.</p>
+</section>
+
+<section id="live">
+  <h2>What's live</h2>
+  <p>Everything runs for real: a real VM, real emails, a public deploy. The interviewer can break the server from the dashboard and get the alert in their own inbox.</p>
+  <div class="links">
+    <div><span class="k">dashboard</span><a href="https://ultahost.berkerz.dev">ultahost.berkerz.dev</a> <span class="muted mono">ultahost / password</span></div>
+    <div><span class="k">docs</span><a href="https://ultahost.berkerz.dev/docs/">ultahost.berkerz.dev/docs</a></div>
+    <div><span class="k">the customer's site</span><a href="https://customer.berkerz.dev">customer.berkerz.dev</a></div>
+    <div><span class="k">code</span><a href="https://github.com/berker-z/ultahost">github.com/berker-z/ultahost</a></div>
+  </div>
+  <p style="margin-top:22px">Try it: log in, add your address under <b>alerts</b>, open the <b>lab</b> tab and press <code>fill disk</code>. About 20 seconds later the disk goes red and the email arrives. It undoes itself after 5 minutes.</p>
+</section>
+
+<section id="architecture">
+  <h2>Architecture</h2>
+  <div class="diagram"><pre class="mermaid">
+flowchart LR
+  B[customer's browser] -->|login| W[Cloudflare Worker]
+  V[site visitors] --> T
+  W -->|/api, /ws + token| T[Cloudflare tunnel]
+  subgraph wired [wired · home server]
+    T --> C[checker · node]
+    T --> N
+    C -->|Gmail SMTP| E[alert emails]
+    subgraph vm [customer-vps · qemu]
+      N[nginx site]
+      S[syncthing]
+      D[sshd]
+    end
+    C -->|ssh greeting, http| vm
+    C -->|df, /proc, systemctl over ssh| vm
+  end
+  </pre></div>
+  <p><b>The customer VPS</b> is a Debian VM under qemu on a home server, running a small site and Syncthing. qemu over containers because a container's <code>/proc/meminfo</code> shows the host's memory, so the numbers would be wrong.</p>
+  <p><b>The checker</b> runs next to the VM as a systemd service. It reads everything from outside the way a visitor would, and everything inside over one ssh call per tick. Its rules are pure functions, so they're testable without a server.</p>
+  <p><b>The dashboard</b> is a static Vite app behind a Cloudflare Worker that handles the login and forwards API calls through a tunnel with a secret token. The checker itself never sees a password.</p>
+</section>
+
+<section id="loop">
+  <h2>How it works</h2>
+  <div class="loop">
+    <div><span class="n">1 · check</span>Every 10s: reachable, website, response time, disk, memory, CPU, Syncthing.</div>
+    <div><span class="n">2 · state</span>Each check is ok, warn, crit or unknown. Unknown keeps its last seen value, never zero.</div>
+    <div><span class="n">3 · incident</span>Crit for 2 ticks opens one incident. 2 clean ticks close it. Blips never page.</div>
+    <div><span class="n">4 · email</span>One email when it opens, one when it closes. Warnings never email.</div>
+    <div><span class="n">5 · show</span>Dashboard, logs and incident history update live over a websocket.</div>
+  </div>
+  <p>A server that keeps going down and coming back gets folded into one <b>unstable</b> incident after the third time in 15 minutes: one email, then quiet until it has been stable for 10 minutes. The customer still sees every flap in the log.</p>
+</section>
+
+<section id="decisions">
+  <h2>Decisions and trade-offs</h2>
+  <table>
+    <tr><th>decision</th><th>why</th><th>cost</th></tr>
+    <tr><td>Alerts first, dashboard second</td><td class="why">The complaint was "we don't know". Customers don't watch dashboards, so the email is the product.</td><td class="cost">Less time on charts and history.</td></tr>
+    <tr><td>One incident, two emails</td><td class="why">One email when it breaks, one when it's fixed, nothing in between. Spammy alerts get filtered and then ignored.</td><td class="cost">A second problem during an outage doesn't get its own email.</td></tr>
+    <tr><td>Warnings don't email</td><td class="why">Only things the customer must act on now. Amber stays on the dashboard.</td><td class="cost">No early warning by email, e.g. disk at 80%.</td></tr>
+    <tr><td>Reachable reads the ssh greeting</td><td class="why">qemu accepts TCP connections on the host even when the guest is dead. Only a live guest sends a greeting.</td><td class="cost">Specific to this setup; a real product would probe from the edge.</td></tr>
+    <tr><td>Metrics over ssh, no agent</td><td class="why">Nothing to install on the customer's machine, and fast to build.</td><td class="cost">Needs ssh access. At scale: an agent or hypervisor stats.</td></tr>
+    <tr><td>Flapping becomes "unstable"</td><td class="why">The customer should know, once, that it's unstable rather than get 30 emails.</td><td class="cost">Fixed thresholds: 3 in 15 min, 10 min to close.</td></tr>
+    <tr><td>Lab with auto-undo</td><td class="why">Anyone with the login can break the VM and see the whole loop, without ssh keys. Every scenario undoes itself.</td><td class="cost">A demo feature, not something a customer would get.</td></tr>
+    <tr><td>Worker login, token to the checker</td><td class="why">One login at the edge; the checker only trusts the Worker.</td><td class="cost">One shared demo login. No per-customer accounts.</td></tr>
+    <tr><td>Gmail SMTP</td><td class="why">Real email to a real inbox in minutes, no DNS work.</td><td class="cost">Not a sending service; deliverability isn't guaranteed.</td></tr>
+  </table>
+</section>
+
+<section id="scope">
+  <h2>Scope</h2>
+  <div class="cols">
+    <div class="done"><h3 class="green">built</h3><ul class="plain">
+      <li>Mock VPS with chaos switches</li><li>Checker as a systemd service</li><li>7 checks with states</li>
+      <li>Incidents with one email each way</li><li>Dashboard, live over a websocket</li><li>Public deploy behind a login</li><li>Tests on the incident rules</li>
+    </ul></div>
+    <div class="added"><h3 class="yellow">added during the build</h3><ul class="plain">
+      <li>Customer site and Syncthing</li><li>Event log and Logs tab</li><li>HTML email templates</li><li>Editable recipients</li>
+      <li>Reboot button</li><li>Flapping as one alert</li><li>Lab tab</li><li>Docs at /docs</li>
+    </ul></div>
+    <div class="cut"><h3 class="muted">cut</h3><ul class="plain">
+      <li>History beyond an hour</li><li>"Disk full in N days"</li><li>SMS, Slack, webhooks</li><li>Multiple servers, accounts</li>
+      <li>SSL expiry, reboot detection</li><li>Maintenance windows</li><li>DDoS (the provider's edge)</li>
+    </ul></div>
+  </div>
+</section>
+
+<section id="ai">
+  <h2>How AI was used</h2>
+  <p>One Claude Code session planned the work, wrote each brief and checked every result. Subagents built the slices, several in parallel: VM, checker, dashboard, site, Syncthing, alerting, login, docs, fixes, tests and the lab. Every result was run and verified before it was committed or its card was moved.</p>
+  <div class="catch"><div class="t">A probe that could never fail</div><span class="k">wrong</span><span>Reachable was a TCP connect to :8080.</span><span class="k">caught</span><span>Cutting the VM's network left it green.</span><span class="k">changed</span><span>It reads the guest's ssh greeting now.</span></div>
+  <div class="catch"><div class="t">The UI described rules the code didn't run</div><span class="k">wrong</span><span>"5xx for 3 checks", "no reply to ping", "1 vCPU".</span><span class="k">caught</span><span>The docs agent wrote every claim from the code and listed the mismatches.</span><span class="k">changed</span><span>Rule text is generated from the checker's own thresholds.</span></div>
+  <div class="catch"><div class="t">A DNS lookup cached the wrong answer</div><span class="k">wrong</span><span>A <code>dig</code> before the domain existed cached "no such name" for 30 min.</span><span class="k">caught</span><span>Worked via Cloudflare's IP, failed only through Tailscale's resolver.</span><span class="k">changed</span><span>Verify with a pinned IP; wait out the cache.</span></div>
+</section>
+
+<section id="next">
+  <h2>Gaps and next</h2>
+  <div class="cols" style="grid-template-columns:1fr 1fr">
+    <div class="gap"><h3 class="yellow">known gaps</h3><ul class="plain">
+      <li>Uptime covers about an hour and resets on restart</li>
+      <li>One server, one shared login</li>
+      <li>The checker API is public behind a token</li>
+      <li>No maintenance mode: a slow reboot pages</li>
+      <li>Thresholds are fixed, not per customer</li>
+    </ul></div>
+    <div class="done"><h3 class="green">next, in order</h3><ul class="plain">
+      <li>Store history: real 24h, 7d and 30d uptime</li>
+      <li>"Disk full in ~N days" warning</li>
+      <li>Maintenance windows and planned reboots</li>
+      <li>Per-customer accounts and thresholds</li>
+      <li>An agent or hypervisor stats instead of ssh</li>
+    </ul></div>
+  </div>
+</section>
+
+</main>
+
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "base", themeVariables: {
+    background: "#313847", primaryColor: "#3b4252", primaryBorderColor: "#81a1c1", primaryTextColor: "#d8dee9",
+    lineColor: "#616e88", secondaryColor: "#2e3440", tertiaryColor: "#262b35", clusterBkg: "#2e3440", clusterBorder: "#4c566a",
+    fontFamily: "JetBrains Mono, monospace", fontSize: "14px" } });
+</script>
+<script>
+  const links = [...document.querySelectorAll("nav a")];
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) links.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id));
+  }), { rootMargin: "-40% 0px -55% 0px" });
+  document.querySelectorAll("section").forEach(s => io.observe(s));
+</script>
+</body>
+</html>
