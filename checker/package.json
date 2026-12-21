@@ -10,7 +10,8 @@
   },
   "scripts": {
     "start": "node src/server.js",
-    "preview": "node preview/render.js"
+    "preview": "node preview/render.js",
+    "test": "node --test 'test/**/*.test.js'"
   },
   "dependencies": {
     "nodemailer": "^10.6.10",

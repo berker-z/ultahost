@@ -5,15 +5,20 @@
  * @typedef {import('./rules.js').Check} Check
  * @typedef {{ id: string, t: string, level: 'info'|'ok'|'warn'|'crit',
  *   kind: 'state'|'incident-open'|'incident-close'|'alert'|'system'|'action', source: string, message: string }} Event
- * @typedef {{ id: string, startedAt: string, endedAt: string|null, checks: string[], summary: string }} Incident
+ * @typedef {{ id: string, startedAt: string, endedAt: string|null, checks: string[], summary: string,
+ *   flapping: boolean }} Incident   flapping: opened as the FLAP_COUNT-th incident in FLAP_WINDOW_MS
  * @typedef {{ states: Record<string, string>, critStreak: Record<string, number>,
- *   clearStreak: number, open: Incident|null }} IncidentState   pass it back in to step() next tick
+ *   clearStreak: number, open: Incident|null, recentOpens: number[] }} IncidentState
+ *   pass it back in to step() next tick; recentOpens are ms timestamps of opens inside FLAP_WINDOW_MS
  */
 
 import { THRESHOLDS } from './rules.js';
 
 const CRIT_TICKS = 2; // a check must be crit this many ticks in a row to open an incident
 const CLEAR_TICKS = 2; // and nothing may be crit this many ticks in a row to close it
+const FLAP_WINDOW_MS = 15 * 60_000; // the FLAP_COUNT-th open inside this window opens a flapping incident
+const FLAP_COUNT = 3;
+const FLAP_CLEAR_TICKS = 60; // a flapping incident closes only after this many clean ticks (10 min at 10s)
 
 /**
  * When an email goes out, built from the same numbers step() and rules.js use, so the
@@ -39,7 +44,7 @@ export function alertRules(tickMs) {
  * @returns {IncidentState}
  */
 export function initialState(open = null) {
-  return { states: {}, critStreak: {}, clearStreak: 0, open };
+  return { states: {}, critStreak: {}, clearStreak: 0, open, recentOpens: [] };
 }
 
 /**
@@ -77,17 +82,22 @@ export function step(state, checks, now) {
   let open = state.open;
   /** @type {Incident|null} */
   let changed = null;
+  let recentOpens = (state.recentOpens ?? []).filter((t) => now - t < FLAP_WINDOW_MS);
 
   if (!open) {
     // Reachable already waited 2 failures to turn crit, so it opens one at once.
     const opens = checks.some((c) => c.state === 'crit' && (c.id === 'reachable' || critStreak[c.id] >= CRIT_TICKS));
     if (opens) {
-      open = { id: `inc-${now}`, startedAt: at, endedAt: null, checks: crit, summary: summary(crit) };
+      recentOpens = [...recentOpens, now];
+      // The FLAP_COUNT-th open in the window becomes one "unstable" incident that stays open through the flaps.
+      const flapping = recentOpens.length >= FLAP_COUNT;
+      const prefix = flapping ? `flapping: down ${recentOpens.length} times in ${FLAP_WINDOW_MS / 60_000} min` : '';
+      open = { id: `inc-${now}`, startedAt: at, endedAt: null, checks: crit, summary: summary(crit, prefix), flapping };
       changed = open;
       events.push(event(now, 'crit', 'incident-open', 'checker', `incident opened: ${open.summary}`));
       events.push(event(now, 'crit', 'alert', 'checker', `email due: ${open.summary}`));
     }
-  } else if (clearStreak >= CLEAR_TICKS) {
+  } else if (clearStreak >= (open.flapping ? FLAP_CLEAR_TICKS : CLEAR_TICKS)) {
     const took = duration(now - Date.parse(open.startedAt));
     const closed = { ...open, endedAt: at };
     open = null;
@@ -95,15 +105,17 @@ export function step(state, checks, now) {
     events.push(event(now, 'ok', 'incident-close', 'checker', `incident closed after ${took}: ${closed.summary}`));
     events.push(event(now, 'ok', 'alert', 'checker', `email due: resolved after ${took}: ${closed.summary}`));
   } else {
-    // Still open: add any check that went crit since it opened.
+    // Still open: add any check that went crit since it opened. A flap inside a flapping
+    // incident lands here too, so it sends nothing new; its state events above still show it.
     const added = crit.filter((id) => !open?.checks.includes(id));
     if (added.length > 0) {
       const all = [...open.checks, ...added];
-      open = { ...open, checks: all, summary: summary(all) };
+      const prefix = open.flapping ? open.summary.split(' (')[0] : '';
+      open = { ...open, checks: all, summary: summary(all, prefix) };
     }
   }
 
-  return { state: { states, critStreak, clearStreak, open }, events, changed };
+  return { state: { states, critStreak, clearStreak, open, recentOpens }, events, changed };
 }
 
 /**
@@ -117,9 +129,12 @@ export function event(now, level, kind, source, message) {
   return { id: `${now}-${kind}-${source}`, t: new Date(now).toISOString(), level, kind, source, message };
 }
 
-/** @param {string[]} ids */
-function summary(ids) {
-  return `${ids.join(', ')} crit`;
+/**
+ * "disk, syncthing crit", or with a prefix "flapping: down 3 times in 15 min (reachable, website)".
+ * @param {string[]} ids @param {string} [prefix]
+ */
+function summary(ids, prefix = '') {
+  return prefix ? `${prefix} (${ids.join(', ')})` : `${ids.join(', ')} crit`;
 }
 
 /**
