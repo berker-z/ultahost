@@ -33,6 +33,14 @@ export interface Incident {
   summary: string; // one line for people, e.g. "disk 93% full"
 }
 
+// One line of "we email you when", as the checker sends it.
+export interface AlertRule {
+  id: string;
+  when: string;
+  note: string;
+  ok: boolean; // the recovery line
+}
+
 export interface Alert {
   at: number | null;
   label: string;
@@ -54,13 +62,15 @@ export interface Event {
 export interface Snapshot {
   checkedAt: number | null;
   host: string;
+  spec: { cpus: number | null; memMb: number | null; diskGb: number | null }; // last known VM size
   reachable: boolean;
   http: { status: number | null; ms: number | null };
   disk: { pct: number | null; usedGb: number | null; totalGb: number | null };
   mem: { pct: number | null; usedMb: number | null; totalMb: number | null };
   cpu: { pct: number | null };
   checks: Check[];
-  uptime: { pct24h: number | null; samples: number | null };
+  uptime: { pct: number | null; samples: number | null; since: number | null }; // over every sample the checker holds
+  rules: AlertRule[];
   history: Sample[];
   incident: Incident | null;
   incidents: Incident[];
@@ -192,22 +202,35 @@ export function event(x: unknown): Event | null {
 export const recipients = (x: unknown): string[] | null =>
   Array.isArray(x) ? x.map((a) => str(a).trim()).filter(Boolean) : null;
 
+function rule(x: unknown): AlertRule | null {
+  const r = obj(x);
+  const when = str(r.when);
+  return when ? { id: str(r.id, when), when, note: str(r.note), ok: r.ok === true } : null;
+}
+
 export const events = (x: unknown): Event[] =>
   arr(x).map(event).filter((e): e is Event => e !== null);
 
 export function adapt(raw: unknown): Snapshot {
   const r = obj(raw);
-  const http = obj(r.http), disk = obj(r.disk), mem = obj(r.mem), cpu = obj(r.cpu), up = obj(r.uptime);
+  const http = obj(r.http), disk = obj(r.disk), mem = obj(r.mem), cpu = obj(r.cpu), up = obj(r.uptime), spec = obj(r.spec);
   return {
     checkedAt: time(r.checkedAt),
     host: str(r.host, "customer-vps"),
+    // Older checkers send no spec: fall back to the latest reading's totals.
+    spec: {
+      cpus: num(spec.cpus),
+      memMb: num(spec.memMb) ?? num(mem.totalMb),
+      diskGb: num(spec.diskGb) ?? num(disk.totalGb),
+    },
     reachable: r.reachable !== false,
     http: { status: num(http.status), ms: num(http.ms) },
     disk: { pct: num(disk.pct), usedGb: num(disk.usedGb), totalGb: num(disk.totalGb) },
     mem: { pct: num(mem.pct), usedMb: num(mem.usedMb), totalMb: num(mem.totalMb) },
     cpu: { pct: num(cpu.pct) },
     checks: arr(r.checks).map((c) => check(c, r)),
-    uptime: { pct24h: num(up.pct24h), samples: num(up.samples) },
+    uptime: { pct: num(up.pct ?? up.pct24h), samples: num(up.samples), since: time(up.since) },
+    rules: arr(r.rules).map(rule).filter((x): x is AlertRule => x !== null),
     history: arr(r.history)
       .map(sample)
       .filter((s): s is Sample => s !== null)

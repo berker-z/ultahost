@@ -6,7 +6,8 @@ export type MockKey = "ok" | "disk" | "down";
 export const MOCKS: [MockKey, string][] = [["ok", "healthy"], ["disk", "disk filling"], ["down", "down"]];
 
 const MIN = 60_000;
-const DAY = 24 * 60 * MIN;
+const HOUR = 60 * MIN;
+const DAY = 24 * HOUR;
 const TICK = 10_000;
 
 // The mockup's last-hour series, 30 points 2 minutes apart.
@@ -17,10 +18,9 @@ const DISK_FILLING = [41,41,41,42,45,50,55,58,62,66,70,73,76,79,81,83,85,86,87,8
 const LAT_SLOW = [140,142,151,149,160,190,240,310,420,500,610,700,760,820,870,910,880,900,930,910,905,915,920,910,900,915,925,918,912,910];
 const CPU_BUSY = [8,10,12,18,22,25,20,22,24,21,23,22,20,21,22,24,22,23,21,20,22,23,24,22,21,20,22,23,22,22];
 
-// 24h of 10s samples. The last hour follows the series above; before that
-// each metric sits at the series' first value.
+// An hour of 10s samples (360), what the checker holds and sends.
 function history(now: number, lat: number[], cpu: number[], disk: number[], downFor = 0) {
-  const n = DAY / TICK;
+  const n = HOUR / TICK;
   return Array.from({ length: n }, (_, i) => {
     const t = now - (n - 1 - i) * TICK;
     const k = Math.max(0, 29 - Math.floor((now - t) / (2 * MIN)));
@@ -74,10 +74,10 @@ function story(start: number, mins: number | null, check: string, bad: string, g
 
 function pastStories(now: number) {
   return [
-    story(daysAgo(now, 2, 3, 2), 12, "reachable", "no reply to ping or http × 2", "answering again, 19 ms", "server unreachable"),
+    story(daysAgo(now, 2, 3, 2), 12, "reachable", "reachable warn → crit (no answer)", "reachable crit → ok", "reachable crit"),
     story(daysAgo(now, 13, 22, 40), 180, "disk", "disk 91% (alert 90%)", "disk 52% after cleanup", "disk 91% full",
       [ev(daysAgo(now, 13, 21, 55), "warn", "state", "disk", "disk 80% (amber)")]),
-    story(daysAgo(now, 21, 9, 15), 6, "website", "http :80 returned 502 × 3", "http :80 200 OK", "site returns 5xx"),
+    story(daysAgo(now, 21, 9, 15), 6, "website", "website ok → crit (502)", "website crit → ok (200)", "website crit"),
   ];
 }
 
@@ -85,7 +85,7 @@ function pastStories(now: number) {
 function noise(now: number): Ev[] {
   return [
     ev(daysAgo(now, 6, 14, 0), "info", "action", "checker", "reboot requested (graceful)"),
-    ev(daysAgo(now, 6, 14, 0) + 9_000, "crit", "state", "reachable", "no reply to ping or http"),
+    ev(daysAgo(now, 6, 14, 0) + 9_000, "crit", "state", "reachable", "reachable warn → crit (no answer)"),
     ev(daysAgo(now, 6, 14, 0) + 34_000, "ok", "action", "reachable", "back up after reboot, 34s"),
     ev(daysAgo(now, 4, 11, 20), "warn", "state", "response", "response 870 ms (amber 800)"),
     ev(daysAgo(now, 4, 11, 24), "ok", "state", "response", "response 160 ms"),
@@ -110,13 +110,24 @@ const check = (state: string, id: string, label: string, value: string, threshol
   id, label, state, value, threshold, lastSeen,
 });
 
+// What the checker sends as "we email you when" (incidents.js alertRules).
+const RULES = [
+  { id: "reachable", when: "server unreachable", note: "for 2 checks (20s)" },
+  { id: "website", when: "website answers ≥ 400 or not at all", note: "for 2 checks (20s)" },
+  { id: "disk", when: "disk ≥ 90%", note: "for 2 checks (20s)" },
+  { id: "syncthing", when: "syncthing stops", note: "for 2 checks (20s)" },
+  { id: "recovered", when: "it recovers", note: "nothing failing for 2 checks (20s)", ok: true },
+];
+
 function base(now: number, hist: ReturnType<typeof history>) {
   const up = hist.filter((h) => h.reachable).length;
   return {
     checkedAt: now,
     host: "customer-vps",
-    uptime: { pct24h: (up / hist.length) * 100, samples: hist.length },
+    spec: { cpus: 2, memMb: 968, diskGb: 3.7 },
+    uptime: { pct: Math.round((up / hist.length) * 10000) / 100, samples: hist.length, since: hist[0].t },
     history: hist,
+    rules: RULES,
   };
 }
 
@@ -130,13 +141,13 @@ export function mockSnapshot(key: MockKey, now = Date.now()): unknown {
       mem: { pct: 44, usedMb: 450, totalMb: 1024 },
       cpu: { pct: 22 },
       checks: [
-        check("ok", "reachable", "reachable", "yes", "ping 19 ms"),
-        check("ok", "website", "website", "200 OK", "http :80"),
-        check("warn", "response", "response", "910 ms", "amber > 800 ms"),
-        check("crit", "disk", "disk", "3.7/4 GB", "amber 80% · alert 90%"),
-        check("ok", "memory", "memory", "450 MB", "amber 85%"),
-        check("ok", "cpu", "cpu", "load 0.31", "amber > 90% for 5 min"),
-        check("ok", "syncthing", "syncthing", "running", "gui 127.0.0.1:8384"),
+        check("ok", "reachable", "reachable", "yes", "crit after 2 failed checks"),
+        check("ok", "website", "website", "200 OK", "http :80 answers < 400"),
+        check("warn", "response", "response", "910 ms", "warn > 800 ms"),
+        check("crit", "disk", "disk", "3.7/4 GB", "warn 80% · crit 90%"),
+        check("ok", "memory", "memory", "450 MB", "warn 85%"),
+        check("ok", "cpu", "cpu", "load 0.31", "warn 90% for 5 min"),
+        check("ok", "syncthing", "syncthing", "running", "service active and health OK"),
       ],
       ...(() => {
         const open = story(now - 5 * MIN, null, "disk", "disk 90% (alert 90%)", "", "disk 93% full, filling ~1 GB/h",
@@ -156,19 +167,19 @@ export function mockSnapshot(key: MockKey, now = Date.now()): unknown {
       mem: { pct: null, usedMb: null, totalMb: 1024 },
       cpu: { pct: null },
       checks: [
-        check("crit", "reachable", "reachable", "no", "no ping reply × 24"),
-        check("crit", "website", "website", "timeout", "http :80"),
-        check("unknown", "response", "response", "—", "no data while down"),
-        check("unknown", "disk", "disk", "—", "alert 90%", 41),
-        check("unknown", "memory", "memory", "—", "amber 85%", 38),
-        check("unknown", "cpu", "cpu", "—", "amber > 90% for 5 min", 12),
-        check("unknown", "syncthing", "syncthing", "—", "gui 127.0.0.1:8384"),
+        check("crit", "reachable", "reachable", "no", "crit after 2 failed checks"),
+        check("crit", "website", "website", "timeout", "http :80 answers < 400"),
+        check("unknown", "response", "response", "—", "warn > 800 ms"),
+        check("unknown", "disk", "disk", "—", "warn 80% · crit 90%", 41),
+        check("unknown", "memory", "memory", "—", "warn 85%", 38),
+        check("unknown", "cpu", "cpu", "—", "warn 90% for 5 min", 12),
+        check("unknown", "syncthing", "syncthing", "—", "service active and health OK"),
       ],
       ...(() => {
-        const open = story(now - 4 * MIN, null, "reachable", "no reply to ping or http × 2", "", "server unreachable",
-          [ev(now - 4 * MIN - 10_000, "warn", "state", "reachable", "missed 1 ping")]);
-        const { incidents, events } = timeline(now, [open], [ev(now - 4 * MIN + 3000, "crit", "state", "website", "http :80 timed out")]);
-        return { incident: open.inc, incidents, events, lastAlert: { t: now - 4 * MIN + 20_000, message: "server unreachable" } };
+        const open = story(now - 4 * MIN, null, "reachable", "reachable warn → crit (no answer)", "", "reachable, website crit",
+          [ev(now - 4 * MIN - 10_000, "warn", "state", "reachable", "reachable ok → warn (no answer)")]);
+        const { incidents, events } = timeline(now, [open], [ev(now - 4 * MIN + 3000, "crit", "state", "website", "website ok → crit")]);
+        return { incident: open.inc, incidents, events, lastAlert: { t: now - 4 * MIN + 20_000, message: "email sent: reachable, website crit" } };
       })(),
     };
   }
@@ -180,13 +191,13 @@ export function mockSnapshot(key: MockKey, now = Date.now()): unknown {
     mem: { pct: 38, usedMb: 390, totalMb: 1024 },
     cpu: { pct: 12 },
     checks: [
-      check("ok", "reachable", "reachable", "yes", "ping 18 ms"),
-      check("ok", "website", "website", "200 OK", "http :80"),
-      check("ok", "response", "response", "142 ms", "amber > 800 ms"),
-      check("ok", "disk", "disk", "1.6/4 GB", "amber 80% · alert 90%"),
-      check("ok", "memory", "memory", "390 MB", "amber 85%"),
-      check("ok", "cpu", "cpu", "load 0.12", "amber > 90% for 5 min"),
-      check("ok", "syncthing", "syncthing", "running", "gui 127.0.0.1:8384"),
+      check("ok", "reachable", "reachable", "yes", "crit after 2 failed checks"),
+      check("ok", "website", "website", "200 OK", "http :80 answers < 400"),
+      check("ok", "response", "response", "142 ms", "warn > 800 ms"),
+      check("ok", "disk", "disk", "1.6/4 GB", "warn 80% · crit 90%"),
+      check("ok", "memory", "memory", "390 MB", "warn 85%"),
+      check("ok", "cpu", "cpu", "load 0.12", "warn 90% for 5 min"),
+      check("ok", "syncthing", "syncthing", "running", "service active and health OK"),
     ],
     incident: null,
     // Earlier today the disk filled up and was cleaned: a whole incident.

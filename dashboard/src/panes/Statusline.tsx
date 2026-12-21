@@ -16,8 +16,10 @@ export function Statusline({ snap, conn, mock, now, tab }: { snap: Snapshot | nu
   const hash = tab === "logs" ? "#logs" : "";
   const state = snap && overall(snap, now);
   const stale = snap?.checkedAt != null && now - snap.checkedAt > STALE_MS;
-  const ram = snap?.mem.totalMb ? `${Math.round(snap.mem.totalMb / 1024)} GB` : "? GB";
-  const disk = snap?.disk.totalGb ? `${Math.round(snap.disk.totalGb)} GB` : "? GB";
+  // The VM's size as the checker last read it over ssh.
+  const cpus = snap?.spec.cpus ?? "?";
+  const ram = snap?.spec.memMb ? `${Math.round(snap.spec.memMb / 1024)} GB` : "? GB";
+  const disk = snap?.spec.diskGb ? `${Math.round(snap.spec.diskGb)} GB` : "? GB";
 
   const link = mock
     ? <span className="text-faint">mock data</span>
@@ -31,7 +33,7 @@ export function Statusline({ snap, conn, mock, now, tab }: { snap: Snapshot | nu
     <div className="flex items-center gap-2.5 px-4 py-1.5 bg-bar text-muted text-xs whitespace-nowrap overflow-hidden">
       <span className="text-bright">◆ hostco</span><Sep />
       <span>{snap?.host ?? "customer-vps"}</span><Sep />
-      <span>debian 13 · 1 vCPU · {ram} · {disk}</span><Sep />
+      <span>debian 13 · {cpus} vCPU · {ram} · {disk}</span><Sep />
       {state && <><span className={TEXT[state.tone]}>{state.text.toLowerCase()}</span><Sep /></>}
       {link}
       <span className="flex-1" />

@@ -10,16 +10,17 @@ const Rule = ({ ok, k, note }: { ok?: boolean; k: string; note?: string }) => (
   </div>
 );
 
-// The alert rules are fixed for the PoC; only "last sent" is live.
+// The rules come from the checker (incidents.js alertRules), built from the thresholds it uses.
 export function Alerts({ snap, mock }: { snap: Snapshot; mock: boolean }) {
   const a = snap.lastAlert;
   return (
     <WidgetFrame title="ALERTS">
       <div className="text-label">we email you when</div>
-      <Rule k="server unreachable" note="for 2 checks (20s)" />
-      <Rule k="site returns 5xx" note="for 3 checks" />
-      <Rule k="disk ≥ 90%" />
-      <Rule ok k="it recovers" />
+      {snap.rules.length ? (
+        snap.rules.map((r) => <Rule key={r.id} ok={r.ok} k={r.when} note={r.note} />)
+      ) : (
+        <div className="text-[13px] py-1 text-faint">rules: not sent by the checker</div>
+      )}
 
       <div className="text-label mt-4">send to</div>
       <Recipients fromSnap={snap.recipients} mock={mock} />

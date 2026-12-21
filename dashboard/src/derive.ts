@@ -87,7 +87,12 @@ export function banner(s: Snapshot, now: number) {
     return {
       tone: "crit" as const,
       title: open?.summary || "your server is not responding",
-      detail: [run && `since ${clock(run.since)}`, "no reply to ping or http", emailed],
+      // What our probe saw: no ssh greeting from the server, and the website's answer or none.
+      detail: [
+        run && `since ${clock(run.since)}`,
+        `probe: no ssh greeting, ${s.http.status === null ? "no http answer" : `http ${s.http.status}`}`,
+        emailed,
+      ],
     };
   }
   const crit = s.checks.find((c) => c.state === "crit");
@@ -128,9 +133,17 @@ function buckets(history: Sample[], now: number, span: number, n: number) {
   return out;
 }
 
-// Uptime strip: 48 half-hour blocks over 24h.
+// What the uptime figure and strip cover: the checker holds an hour of
+// samples, less when it started under an hour ago.
+export function uptimeWindow(s: Snapshot, now: number) {
+  const first = s.uptime.since ?? s.history[0]?.t ?? null;
+  return first === null || now - first >= HOUR - MIN ? "1h" : "since start";
+}
+
+// Uptime strip: 60 one-minute blocks over the last hour.
+export const STRIP_BLOCKS = 60;
 export function strip(history: Sample[], now: number) {
-  return buckets(history, now, 24 * HOUR, 48).map((b) =>
+  return buckets(history, now, HOUR, STRIP_BLOCKS).map((b) =>
     b.length === 0 ? "none" : b.some((h) => !h.reachable) ? "down" : b.some(amber) ? "warn" : "up",
   );
 }
