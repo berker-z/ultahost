@@ -13,7 +13,14 @@ username: ultahost
 password: password
 ```
 
-It is a demo credential. The customer docs at `/docs` are public.
+It is a demo credential. The customer docs at `/docs` and the summary at `/summary` are public.
+
+- Dashboard: https://ultahost.berkerz.dev
+- Executive summary: https://ultahost.berkerz.dev/summary/
+- Customer docs: https://ultahost.berkerz.dev/docs/
+- The customer's own site, running on the VM: https://customer.berkerz.dev
+
+To try it: log in, add your address under ALERTS, open the lab tab and start `disk-fill`. The DOWN email lands in about 20 seconds, the drill undoes itself after a minute, and the recovered email follows.
 
 ## How it fits together
 
@@ -23,6 +30,7 @@ customer VM (qemu on wired)        nginx site, syncthing, sshd
    │                             │
 checker (node, systemd on wired, :8787)
    │ events.jsonl, incidents.jsonl, Gmail SMTP
+   │ Cloudflare tunnel (ultahost-api.berkerz.dev)
    ▼
 Cloudflare Worker  ──  login, adds X-Checker-Token, proxies /api and /ws
    ▼
@@ -38,7 +46,10 @@ The checker runs every 10 seconds. It reads "reachable" from the guest's own ssh
 - `dashboard/` is the Vite app. `npm run dev` proxies `/api` and `/ws` to the checker and adds the token from `.env.local`.
 - `worker/` is the Cloudflare Worker with the login.
 - `mockup/` has the HTML mockups the design was agreed on: dashboard, scope and email templates.
+- `summary/` is the executive summary, served at `/summary`.
 - `SPEC.md` and `BACKLOG.md` are the spec and the backlog with its cut line.
+- `AI_LOG.md`, `COURSE_CORRECTIONS.md` and `ai-session.md` are how the AI was used: what it got wrong, where I steered it, and the session itself.
+- `DEMO.md` is the demo script.
 
 ## Running it
 
@@ -52,4 +63,4 @@ Secrets (the Gmail app password and the checker token) live on wired under `~/ul
 
 ## Known gaps
 
-Uptime history is a rollup per minute, kept 30 days, and it only started on 2026-12-21: the 7d and 30d figures say "since" until they fill up, and minutes the checker was down are missing rather than counted. There is one server and one login. A reboot from the dashboard opens a real incident and sends real emails, since there's no maintenance mode.
+Uptime history is a rollup per minute, kept 30 days, and it only started on 2026-12-21: the 7d and 30d figures say "since" until they fill up, and minutes the checker was down are missing rather than counted. There is one server and one login, and the alert thresholds are fixed (a settings panel is backlogged). A reboot from the dashboard opens a real incident and sends real emails, since there's no maintenance mode.

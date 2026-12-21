@@ -120,7 +120,7 @@ ul.plain li::before { position: absolute; left: 0; font-family: "JetBrains Mono"
     <div><span class="k">the customer's site</span><a href="https://customer.berkerz.dev">customer.berkerz.dev</a></div>
     <div><span class="k">code</span><a href="https://github.com/berker-z/ultahost">github.com/berker-z/ultahost</a></div>
   </div>
-  <p style="margin-top:22px">Try it: log in, add your address under <b>alerts</b>, open the <b>lab</b> tab and press <code>fill disk</code>. About 20 seconds later the disk goes red and the email arrives. A minute in, it undoes itself and the recovered email follows.</p>
+  <p style="margin-top:22px">Try it: log in, add your address under <b>alerts</b>, open the <b>lab</b> tab and start <code>disk-fill</code>. About 20 seconds later the disk goes red and the email arrives. A minute in, it undoes itself and the recovered email follows.</p>
 </section>
 
 <section id="architecture">
@@ -185,7 +185,7 @@ flowchart LR
     </ul></div>
     <div class="added"><h3 class="yellow">added during the build</h3><ul class="plain">
       <li>Customer site and Syncthing</li><li>Event log and Logs tab</li><li>HTML email templates</li><li>Editable recipients</li>
-      <li>Reboot button</li><li>Flapping as one alert</li><li>Lab tab</li><li>Customer docs at /docs</li><li>Contact support link</li>
+      <li>Reboot button</li><li>Flapping as one alert</li><li>Lab tab (alert drills)</li><li>Left pane navigation</li><li>Customer docs at /docs</li><li>Contact support link</li>
     </ul></div>
     <div class="cut"><h3 class="muted">cut</h3><ul class="plain">
       <li>"Disk full in N days"</li><li>SMS, Slack, webhooks</li><li>Multiple servers, accounts</li>
@@ -200,6 +200,16 @@ flowchart LR
   <div class="catch"><div class="t">A probe that could never fail</div><span class="k">wrong</span><span>Reachable was a TCP connect to :8080.</span><span class="k">caught</span><span>Cutting the VM's network left it green.</span><span class="k">changed</span><span>It reads the guest's ssh greeting now.</span></div>
   <div class="catch"><div class="t">The UI described rules the code didn't run</div><span class="k">wrong</span><span>"5xx for 3 checks", "no reply to ping", "1 vCPU".</span><span class="k">caught</span><span>The docs agent wrote every claim from the code and listed the mismatches.</span><span class="k">changed</span><span>Rule text is generated from the checker's own thresholds.</span></div>
   <div class="catch"><div class="t">A DNS lookup cached the wrong answer</div><span class="k">wrong</span><span>A <code>dig</code> before the domain existed cached "no such name" for 30 min.</span><span class="k">caught</span><span>Worked via Cloudflare's IP, failed only through Tailscale's resolver.</span><span class="k">changed</span><span>Verify with a pinned IP; wait out the cache.</span></div>
+  <h3 style="margin-top:34px">Where I steered it</h3>
+  <p>The AI kept reaching for the cheaper stand-in, and most of my corrections pulled it back to something real a customer would see. 22 of them, each with the time and my own words, are in <a href="https://github.com/berker-z/ultahost/blob/main/COURSE_CORRECTIONS.md">COURSE_CORRECTIONS.md</a>. A few:</p>
+  <ul class="plain">
+    <li>A real VM on a server, a real site and Syncthing on it, real emails, no mock data on the dashboard.</li>
+    <li>"How does the interviewer test these himself?" became the lab tab, and "he shouldn't wait 5 minutes" made every drill undo after one.</li>
+    <li>"If it's flapping the customer should know" became the unstable alert, instead of a gap to mention.</li>
+    <li>"Why did we cut history beyond an hour?" brought back 30 days of uptime.</li>
+    <li>"Are we committing at all?" ended 40 minutes of uncommitted work; every slice was committed after that.</li>
+  </ul>
+  <p>The whole session is in <a href="https://github.com/berker-z/ultahost/blob/main/ai-session.md">ai-session.md</a>, and the three catches above are in <a href="https://github.com/berker-z/ultahost/blob/main/AI_LOG.md">AI_LOG.md</a>.</p>
 </section>
 
 <section id="next">

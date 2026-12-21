@@ -8,7 +8,7 @@ const SCENARIOS: { id: string; undo: string; what: string; trips: string }[] = [
   { id: "disk-fill", undo: "disk-clear", what: "fills the disk to 95%", trips: "disk" },
   { id: "nginx-stop", undo: "nginx-start", what: "stops nginx", trips: "website" },
   { id: "syncthing-stop", undo: "syncthing-start", what: "stops syncthing", trips: "syncthing" },
-  { id: "net-off", undo: "net-on", what: "cuts the VM's network cable", trips: "reachable, website" },
+  { id: "net-off", undo: "net-on", what: "cuts the server's network", trips: "reachable, website" },
   { id: "cpu-burn", undo: "cpu-stop", what: "one busy loop per core", trips: "cpu graph (the check warns after 5 min)" },
 ];
 
