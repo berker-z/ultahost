@@ -18,6 +18,7 @@ Copied from the `ultahost` board on Copland (keys ULTA-n). Ordered by priority; 
 | Item | Card |
 |---|---|
 | Deploy to ultahost.berkerz.dev with the API through a tunnel | ULTA-24 |
+| Alert settings panel: which checks email, thresholds, delays, flapping limits | ULTA-37 |
 | "Disk full in ~N days" projection | ULTA-31 |
 | 7d and 30d uptime with persistent storage | ULTA-32 |
 | Reboot detection and SSL expiry | ULTA-33 |

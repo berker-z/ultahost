@@ -166,7 +166,7 @@ flowchart LR
     <tr><th>decision</th><th>why</th><th>cost</th></tr>
     <tr><td>Alerts first, dashboard second</td><td class="why">The complaint was "we don't know". Customers don't watch dashboards, so the email is the product.</td><td class="cost">Less time on charts and history.</td></tr>
     <tr><td>One incident, two emails</td><td class="why">One email when it breaks, one when it's fixed, nothing in between. Spammy alerts get filtered and then ignored.</td><td class="cost">A second problem during an outage doesn't get its own email.</td></tr>
-    <tr><td>Warnings don't email</td><td class="why">Only things the customer must act on now. Amber stays on the dashboard.</td><td class="cost">No early warning by email, e.g. disk at 80%.</td></tr>
+    <tr><td>Warnings don't email</td><td class="why">Only things the customer must act on now. Amber stays on the dashboard.</td><td class="cost">No early warning by email, e.g. disk at 80%. Backlogged: a settings panel where the customer chooses.</td></tr>
     <tr><td>Reachable reads the ssh greeting</td><td class="why">qemu accepts TCP connections on the host even when the guest is dead. Only a live guest sends a greeting.</td><td class="cost">Specific to this setup; a real product would probe from the edge.</td></tr>
     <tr><td>Metrics over ssh, no agent</td><td class="why">Nothing to install on the customer's machine, and fast to build.</td><td class="cost">Needs ssh access. At scale: an agent or hypervisor stats.</td></tr>
     <tr><td>Flapping becomes "unstable"</td><td class="why">The customer should know, once, that it's unstable rather than get 30 emails.</td><td class="cost">Fixed thresholds: 3 in 15 min, 10 min to close.</td></tr>
@@ -216,7 +216,8 @@ flowchart LR
       <li>Store history: real 24h, 7d and 30d uptime</li>
       <li>"Disk full in ~N days" warning</li>
       <li>Maintenance windows and planned reboots</li>
-      <li>Per-customer accounts and thresholds</li>
+      <li>Alert settings panel: which checks email, thresholds, delays</li>
+      <li>Per-customer accounts</li>
       <li>An agent or hypervisor stats instead of ssh</li>
     </ul></div>
   </div>
