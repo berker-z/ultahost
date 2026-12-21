@@ -1,7 +1,8 @@
 // ultahost checker: watches one customer VPS (customer-vps) from the host it runs on.
 // Every 10s: probe.js checks it from outside, collect.js reads disk/mem/cpu over ssh,
 // rules.js turns that into ok|warn|crit|unknown, incidents.js into events and incidents.
-// The last 360 samples (1h) stay in memory; events and incidents go to ~/ultahost/data/*.jsonl.
+// The last 360 samples (1h) stay in memory, and all of them go out in every snapshot;
+// events and incidents go to ~/ultahost/data/*.jsonl.
 // Serves GET /api/status (snapshot JSON), GET /api/health, GET /api/events?limit=N&level=crit,warn,
 // GET/PUT /api/recipients, POST /api/actions/reboot, and /ws: a bare snapshot on connect and every tick, plus
 // {type:'event', event} as each event happens. Alert emails go out through notify.js.
@@ -13,15 +14,14 @@ import { WebSocketServer } from 'ws';
 import { probe } from './probe.js';
 import { collect } from './collect.js';
 import { evaluate, uptimePct } from './rules.js';
-import { initialState, step, event } from './incidents.js';
+import { initialState, step, event, alertRules } from './incidents.js';
 import { append, readAll, loadRecipients, saveRecipients, EVENTS_FILE, INCIDENTS_FILE } from './store.js';
 import { notify, mailEnabled, defaultRecipients } from './notify.js';
 import { reboot } from './actions.js';
 
 const PORT = 8787;
 const TICK_MS = 10_000;
-const KEEP = 360; // samples kept in memory (1h at 10s)
-const UI_HISTORY = 60; // samples sent to the UI
+const KEEP = 360; // samples kept in memory and sent to the UI (1h at 10s)
 const KEEP_EVENTS = 500; // events kept in memory, also the most /api/events returns
 const KEEP_INCIDENTS = 50; // incidents kept in memory
 const UI_EVENTS = 50; // events in the snapshot
@@ -37,6 +37,10 @@ const samples = [];
 /** @type {import('./rules.js').Evaluation|null} */
 let evaluation = null;
 let running = false;
+/** The VM's size from the last good ssh reading, so the dashboard still shows it while the VM is down. */
+const spec = { cpus: /** @type {number|null} */ (null), memMb: /** @type {number|null} */ (null),
+  diskGb: /** @type {number|null} */ (null) };
+const RULES = alertRules(TICK_MS);
 
 // Load what earlier runs stored. An incident is written on open and again on close, so the last line per id wins.
 const storedEvents = readAll(EVENTS_FILE);
@@ -85,6 +89,11 @@ async function tick() {
       disk: inside?.disk ?? null, mem: inside?.mem ?? null, cpu: inside?.cpu ?? null,
       syncthing: inside?.syncthing ?? null,
     };
+    if (inside) {
+      spec.cpus = inside.cpu.cores ?? spec.cpus;
+      spec.memMb = inside.mem.totalMb;
+      spec.diskGb = inside.disk.totalGb;
+    }
     evaluation = evaluate(sample, evaluation);
     samples.push(sample);
     if (samples.length > KEEP) samples.shift();
@@ -119,19 +128,22 @@ function snapshot() {
     lastAlert,
     events: events.slice(-UI_EVENTS).reverse(),
     recipients,
+    rules: RULES,
   };
-  if (!s || !evaluation) return { checkedAt: null, host: 'customer-vps', checks: [], history: [], ...alerting };
+  if (!s || !evaluation) return { checkedAt: null, host: 'customer-vps', spec, checks: [], history: [], ...alerting };
   return {
     checkedAt: new Date(s.t).toISOString(),
     host: 'customer-vps',
+    spec,
     reachable: s.reachable,
     http: s.http,
     disk: s.disk ?? { pct: null, usedGb: null, totalGb: null },
     mem: s.mem ?? { pct: null, usedMb: null, totalMb: null },
-    cpu: s.cpu ?? { pct: null },
+    cpu: { pct: s.cpu?.pct ?? null },
     checks: evaluation.checks,
-    uptime: { pct24h: uptimePct(samples), samples: samples.length },
-    history: samples.slice(-UI_HISTORY).map((h) => ({
+    // Over every sample in memory: the last hour, or since the checker started if that is less.
+    uptime: { pct: uptimePct(samples), samples: samples.length, since: new Date(samples[0].t).toISOString() },
+    history: samples.map((h) => ({
       t: h.t, reachable: h.reachable, httpMs: h.http.ms,
       disk: h.disk?.pct ?? null, mem: h.mem?.pct ?? null, cpu: h.cpu?.pct ?? null,
     })),

@@ -14,7 +14,7 @@ export const THRESHOLDS = {
  * @typedef {{ t: number, reachable: boolean, http: { status: number|null, ms: number|null },
  *   disk: { pct: number, usedGb: number, totalGb: number } | null,
  *   mem: { pct: number, usedMb: number, totalMb: number } | null,
- *   cpu: { pct: number } | null,
+ *   cpu: { pct: number, cores?: number|null } | null,
  *   syncthing: { active: string, health: string } | null }} Sample   one tick; the inside readings are null when ssh failed
  * @typedef {{ id: string, label: string, state: State, value: any, threshold: string,
  *   lastSeen?: { t: number, value: number } }} Check

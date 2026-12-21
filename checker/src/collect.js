@@ -14,16 +14,17 @@ const SSH_ARGS = [
 ];
 
 // Root fs usage, memory, two cpu counter lines 1s apart (cpu % is the difference),
-// then syncthing: is its unit active, and what its health endpoint says (spaces and newlines stripped).
+// the number of vCPUs, then syncthing: is its unit active, and what its health endpoint says
+// (spaces and newlines stripped).
 const REMOTE = 'df -P /; grep -E "^(MemTotal|MemAvailable):" /proc/meminfo; ' +
-  'head -1 /proc/stat; sleep 1; head -1 /proc/stat; ' +
+  'head -1 /proc/stat; sleep 1; head -1 /proc/stat; echo "NPROC=$(nproc)"; ' +
   'echo "SYNCTHING_ACTIVE=$(systemctl is-active syncthing@debian)"; ' +
   'echo "SYNCTHING_HEALTH=$(curl -s -m 2 http://127.0.0.1:8384/rest/noauth/health | tr -d \' \\n\')"';
 
 /**
  * Run the ssh command and parse it.
  * @returns {Promise<{ disk: { pct: number, usedGb: number, totalGb: number },
- *   mem: { pct: number, usedMb: number, totalMb: number }, cpu: { pct: number },
+ *   mem: { pct: number, usedMb: number, totalMb: number }, cpu: { pct: number, cores: number|null },
  *   syncthing: { active: string, health: string } } | null>}
  *   null when ssh failed or timed out
  */
@@ -78,10 +79,11 @@ export function parse(out) {
   const sum = (/** @type {number[]} */ xs) => xs.reduce((x, y) => x + y, 0);
   const idle = (b[3] + b[4]) - (a[3] + a[4]);
   const all = sum(b) - sum(a);
-  const cpu = { pct: all > 0 ? round1(100 * (1 - idle / all)) : 0 };
-
-  // "SYNCTHING_ACTIVE=active" and "SYNCTHING_HEALTH={"status":"OK"}"; empty when nothing answered.
+  // "NPROC=2", "SYNCTHING_ACTIVE=active" and "SYNCTHING_HEALTH={"status":"OK"}"; empty when nothing answered.
   const tagged = (/** @type {string} */ tag) => lines.find((l) => l.startsWith(`${tag}=`))?.slice(tag.length + 1) ?? '';
+  const cores = Number(tagged('NPROC')) || null;
+  const cpu = { pct: all > 0 ? round1(100 * (1 - idle / all)) : 0, cores };
+
   const syncthing = { active: tagged('SYNCTHING_ACTIVE'), health: tagged('SYNCTHING_HEALTH') };
 
   return { disk, mem, cpu, syncthing };

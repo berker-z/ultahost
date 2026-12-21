@@ -10,8 +10,28 @@
  *   clearStreak: number, open: Incident|null }} IncidentState   pass it back in to step() next tick
  */
 
+import { THRESHOLDS } from './rules.js';
+
 const CRIT_TICKS = 2; // a check must be crit this many ticks in a row to open an incident
 const CLEAR_TICKS = 2; // and nothing may be crit this many ticks in a row to close it
+
+/**
+ * When an email goes out, built from the same numbers step() and rules.js use, so the
+ * dashboard's "we email you when" list can't drift from them. Only these checks can be crit.
+ * @param {number} tickMs
+ * @returns {{ id: string, when: string, note: string, ok?: boolean }[]}
+ */
+export function alertRules(tickMs) {
+  const span = (/** @type {number} */ n) => `for ${n} checks (${(n * tickMs) / 1000}s)`;
+  const crit = span(CRIT_TICKS);
+  return [
+    { id: 'reachable', when: 'server unreachable', note: span(THRESHOLDS.reachable.critAfter) },
+    { id: 'website', when: 'website answers ≥ 400 or not at all', note: crit },
+    { id: 'disk', when: `disk ≥ ${THRESHOLDS.disk.crit}%`, note: crit },
+    { id: 'syncthing', when: 'syncthing stops', note: crit },
+    { id: 'recovered', when: 'it recovers', note: `nothing failing ${span(CLEAR_TICKS)}`, ok: true },
+  ];
+}
 
 /**
  * Where step() starts: nothing seen yet, plus an incident that was still open before a restart.
