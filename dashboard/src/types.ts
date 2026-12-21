@@ -69,7 +69,11 @@ export interface Snapshot {
   mem: { pct: number | null; usedMb: number | null; totalMb: number | null };
   cpu: { pct: number | null };
   checks: Check[];
-  uptime: { pct: number | null; samples: number | null; since: number | null }; // over every sample the checker holds
+  // pct/samples/since: the hour in memory. h1..d30: minute rollups, kept 30 days, since coverageSince.
+  uptime: {
+    pct: number | null; samples: number | null; since: number | null;
+    h1: number | null; h24: number | null; d7: number | null; d30: number | null; coverageSince: number | null;
+  };
   rules: AlertRule[];
   history: Sample[];
   incident: Incident | null;
@@ -236,7 +240,10 @@ export function adapt(raw: unknown): Snapshot {
     mem: { pct: num(mem.pct), usedMb: num(mem.usedMb), totalMb: num(mem.totalMb) },
     cpu: { pct: num(cpu.pct) },
     checks: arr(r.checks).map((c) => check(c, r)),
-    uptime: { pct: num(up.pct ?? up.pct24h), samples: num(up.samples), since: time(up.since) },
+    uptime: {
+      pct: num(up.pct ?? up.pct24h), samples: num(up.samples), since: time(up.since),
+      h1: num(up.h1), h24: num(up.h24 ?? up.pct24h), d7: num(up.d7), d30: num(up.d30), coverageSince: time(up.coverageSince),
+    },
     rules: arr(r.rules).map(rule).filter((x): x is AlertRule => x !== null),
     history: arr(r.history)
       .map(sample)
