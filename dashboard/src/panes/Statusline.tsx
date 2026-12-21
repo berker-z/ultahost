@@ -5,15 +5,15 @@ import { overall, TEXT } from "../derive";
 import { clock } from "../format";
 import { logout, SAME_ORIGIN } from "../api";
 
-export type Tab = "overview" | "logs";
-const TABS: [Tab, string][] = [["overview", "#"], ["logs", "#logs"]];
+export type Tab = "overview" | "logs" | "lab";
+const TABS: [Tab, string][] = [["overview", "#"], ["logs", "#logs"], ["lab", "#lab"]];
 
 const STALE_MS = 30_000;
 const Sep = () => <span className="text-faint">│</span>;
 
 // Copland's bg-bar strip: who, what plan, overall state, connection, clock.
 export function Statusline({ snap, conn, mock, now, tab }: { snap: Snapshot | null; conn: Conn; mock: MockKey | null; now: number; tab: Tab }) {
-  const hash = tab === "logs" ? "#logs" : "";
+  const hash = tab === "overview" ? "" : `#${tab}`;
   const state = snap && overall(snap, now);
   const stale = snap?.checkedAt != null && now - snap.checkedAt > STALE_MS;
   // The VM's size as the checker last read it over ssh.

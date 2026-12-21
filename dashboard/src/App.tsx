@@ -12,13 +12,14 @@ import { Checks } from "./panes/Checks";
 import { Trends } from "./panes/Trends";
 import { Incidents } from "./panes/Incidents";
 import { Logs } from "./panes/Logs";
+import { Lab } from "./panes/Lab";
 
 // ?mock=ok|disk|down shows a fixture instead of the live checker.
 const param = new URLSearchParams(location.search).get("mock");
 const mock = MOCKS.find(([key]) => key === param)?.[0] ?? null;
 
-// #logs picks the tab, so a reload stays on it.
-const readTab = (): Tab => (location.hash === "#logs" ? "logs" : "overview");
+// #logs or #lab picks the tab, so a reload stays on it.
+const readTab = (): Tab => (location.hash === "#logs" ? "logs" : location.hash === "#lab" ? "lab" : "overview");
 function useTab() {
   const [tab, setTab] = useState<Tab>(readTab);
   useEffect(() => {
@@ -53,6 +54,10 @@ export function App() {
             waiting for the checker at <span className="text-bright">{CHECKER_LABEL}</span>
           </p>
         </WidgetFrame>
+      ) : tab === "lab" ? (
+        <main className="grid gap-px bg-divider grid-cols-1">
+          <Lab snap={snap} now={now} />
+        </main>
       ) : tab === "logs" ? (
         <main className="grid gap-px bg-divider grid-cols-1">
           <Logs events={log} following={!mock && live.conn === "live"} note={note} now={now} />

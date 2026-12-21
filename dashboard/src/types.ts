@@ -77,6 +77,13 @@ export interface Snapshot {
   lastAlert: Alert | null;
   events: Event[]; // newest first
   recipients: string[] | null; // null while the checker doesn't send them
+  chaos: ChaosRun[]; // lab scenarios running now
+}
+
+export interface ChaosRun {
+  id: string;
+  startedAt: number;
+  undoAt: number;
 }
 
 // ── adapter ───────────────────────────────────────────────
@@ -242,5 +249,9 @@ export function adapt(raw: unknown): Snapshot {
     lastAlert: alert(r.lastAlert),
     events: events(r.events),
     recipients: recipients(r.recipients),
+    chaos: arr(r.chaos).flatMap((x) => {
+      const c = obj(x), startedAt = time(c.startedAt), undoAt = time(c.undoAt);
+      return typeof c.id === "string" && startedAt !== null && undoAt !== null ? [{ id: c.id, startedAt, undoAt }] : [];
+    }),
   };
 }
