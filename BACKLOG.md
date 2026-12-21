@@ -18,6 +18,8 @@ Copied from the `ultahost` board on Copland (keys ULTA-n). Ordered by priority; 
 | Item | Card |
 |---|---|
 | Alert settings panel: which checks email, thresholds, delays, flapping limits | ULTA-37 |
+| Support chat pane in the dashboard (today: a mailto link) | ULTA-38 |
+| AI support agent that answers from the docs and the server's own events | ULTA-39 |
 | "Disk full in ~N days" projection | ULTA-31 |
 | Reboot detection and SSL expiry | ULTA-33 |
 | SMS, Slack, webhooks | ULTA-34 |
